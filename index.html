@@ -91,8 +91,17 @@ input[type=range]{width:100%;accent-color:var(--silk);height:28px}
 .guide .x{float:right;margin:-6px -8px 0 0}
 .guide .caveat{font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
 .mobonly{display:none}
-.camthumb{position:fixed;left:16px;bottom:16px;width:150px;border-radius:10px;transform:scaleX(-1);opacity:.75;z-index:6;border:1px solid var(--line)}
-@media (max-width:820px){.camthumb{width:96px;bottom:auto;top:130px}}
+.camwrap{position:fixed;z-index:7;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#050805;box-shadow:0 8px 28px rgba(0,0,0,.45);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.camwrap.drag{cursor:grabbing;opacity:.85}
+.camwrap video{display:block;width:100%;height:auto;transform:scaleX(-1);opacity:.92;pointer-events:none}
+.camwrap .bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:5px 6px;background:linear-gradient(rgba(0,0,0,.55),transparent);opacity:0;transition:opacity .2s}
+.camwrap:hover .bar,.camwrap:focus-within .bar,.camwrap.drag .bar{opacity:1}
+@media (hover:none){.camwrap .bar{opacity:1}}
+.camwrap .bar span{font-size:11.5px;font-weight:600;color:var(--ink);padding-left:4px}
+.camwrap .bar div{display:flex;gap:4px}
+.camwrap .bar button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(12,20,13,.75);font-size:15px;line-height:1;display:grid;place-items:center;padding:0}
+.camwrap .bar button:hover{border-color:var(--silk)}
+#camShowBtn[hidden]{display:none}
 @media (max-width:820px){
  .brand{max-width:none;padding:8px 12px}.brand h1{font-size:19px}.brand p{display:none}
  .top{left:10px;right:10px;top:10px}
@@ -117,6 +126,7 @@ input[type=range]{width:100%;accent-color:var(--silk);height:28px}
 <header class="top">
  <div class="brand glass"><h1>Sentinel Spider Handler</h1><p>A field study of how spiders build their webs and what they do when something gets caught. Watch a web go up, then tap it.</p></div>
  <div class="topbtns">
+  <button class="pill" id="camShowBtn" hidden>Show camera</button>
   <button class="pill" id="handsBtn" aria-pressed="false" title="Control with your hands via the camera">Hands</button>
   <button class="pill" id="guideBtn">Field guide</button>
   <button class="pill" id="soundBtn" aria-pressed="false">Sound off</button>
@@ -1614,7 +1624,7 @@ async function startHands() {
   b.textContent = 'Starting camera…';
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false }); }
   catch (e) { b.textContent = 'Hands'; const msg = { NotAllowedError: 'Camera blocked. In this preview the camera is not allowed; on the live site, allow camera access and try again.', NotFoundError: 'No camera found.', NotReadableError: 'The camera is in use by another app.' }[e.name] || 'Camera unavailable here. Hand control works on the live site.'; toast(msg, 6000); return; }
-  const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = stream; v.className = 'camthumb'; document.body.appendChild(v); await v.play(); HANDS.video = v;
+  const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = stream; camWindow(v); await v.play(); HANDS.video = v;
   b.textContent = 'Loading hand tracking…';
   try {
     const mp = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
@@ -1625,7 +1635,29 @@ async function startHands() {
   HANDS.on = true; b.setAttribute('aria-pressed', 'true'); b.textContent = 'Hands on';
   toast('Point a finger to touch the web · fist then open hand to drop a fly · two fists pulling apart to tear', 7000);
 }
-function stopHands() { HANDS.on = false; if (HANDS.video) { HANDS.video.srcObject && HANDS.video.srcObject.getTracks().forEach(t => t.stop()); HANDS.video.remove(); HANDS.video = null; } releaseGrab(); const b = $('#handsBtn'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'Hands'; }
+function stopHands() { HANDS.on = false; if (HANDS.video) { HANDS.video.srcObject && HANDS.video.srcObject.getTracks().forEach(t => t.stop()); HANDS.video = null; } if (HANDS.win) { HANDS.win.remove(); HANDS.win = null; } $('#camShowBtn').hidden = true; releaseGrab(); const b = $('#handsBtn'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'Hands'; }
+/* Floating camera preview: drag it anywhere, cycle its size, close it and bring it back. Remembers where you left it. */
+const CAM_SIZES = [120, 180, 260, 360];
+function camWindow(video) {
+  let st; try { st = JSON.parse(store('cam') || 'null'); } catch (e) { st = null; }
+  st = st || { x: 16, y: null, s: innerWidth < 820 ? 0 : 1, open: true };
+  const w = document.createElement('div'); w.className = 'camwrap'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Camera view');
+  w.innerHTML = '<div class="bar"><span>Camera</span><div><button data-a="size" aria-label="Change size" title="Change size">⤢</button><button data-a="close" aria-label="Close camera view" title="Close">×</button></div></div>';
+  w.prepend(video); document.body.appendChild(w); HANDS.win = w;
+  const save = () => store('cam', JSON.stringify(st));
+  const place = () => { const W2 = CAM_SIZES[st.s], H2 = W2 * ((video.videoHeight / video.videoWidth) || .5625); w.style.width = W2 + 'px'; if (st.y === null) st.y = innerHeight - H2 - 16; st.x = clamp(st.x, 4, innerWidth - W2 - 4); st.y = clamp(st.y, 4, innerHeight - H2 - 4); w.style.left = st.x + 'px'; w.style.top = st.y + 'px'; };
+  const show = open => { st.open = open; w.hidden = !open; w.style.display = open ? '' : 'none'; $('#camShowBtn').hidden = open; save(); if (open) place(); };
+  video.addEventListener('loadedmetadata', place); place(); show(st.open !== false);
+  w.querySelector('[data-a=size]').onclick = e => { e.stopPropagation(); const r = w.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; st.s = (st.s + 1) % CAM_SIZES.length; const W2 = CAM_SIZES[st.s], H2 = W2 * ((video.videoHeight / video.videoWidth) || .5625); st.x = cx - W2 / 2; st.y = cy - H2 / 2; place(); save(); };
+  w.querySelector('[data-a=close]').onclick = e => { e.stopPropagation(); show(false); toast('Camera view hidden. Hand tracking is still on.'); };
+  $('#camShowBtn').onclick = () => show(true);
+  let d = null;
+  w.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; d = { x: e.clientX - st.x, y: e.clientY - st.y }; w.setPointerCapture(e.pointerId); w.classList.add('drag'); e.preventDefault(); });
+  w.addEventListener('pointermove', e => { if (!d) return; st.x = e.clientX - d.x; st.y = e.clientY - d.y; place(); });
+  const end = () => { if (!d) return; d = null; w.classList.remove('drag'); save(); };
+  w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
+  addEventListener('resize', () => { if (HANDS.win === w && st.open) place(); });
+}
 const ext = (L, tip, pip) => Math.hypot(L[tip].x - L[0].x, L[tip].y - L[0].y) > Math.hypot(L[pip].x - L[0].x, L[pip].y - L[0].y) * 1.12;
 function handState(L) { const e = [ext(L, 8, 6), ext(L, 12, 10), ext(L, 16, 14), ext(L, 20, 18)]; const n = e.filter(Boolean).length; const palm = [0, 5, 9, 13, 17].reduce((a, i) => ({ x: a.x + L[i].x / 5, y: a.y + L[i].y / 5 }), { x: 0, y: 0 }); const scr = p => ({ x: (1 - p.x) * innerWidth, y: p.y * innerHeight }); return { fist: n === 0, open: n >= 3, point: e[0] && !e[1] && !e[2], palm: scr(palm), tip: scr(L[8]), L }; }
 function handsTick(dt) {
@@ -1750,6 +1782,6 @@ const startSp = SPECIES[location.hash.slice(1)] ? location.hash.slice(1) : (SPEC
 W.wind = .25; setTool('feed');
 loadSpecies(startSp, true);
 requestAnimationFrame(frame);
-window.silk = { hitSpider: (x, y) => hitSpider(x, y), touches: () => AI.touches, dbg: () => { const f = footVib(); let mx = 0; for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) mx = Math.max(mx, W.sig[i]); return { noise: AI.noise.toFixed(3), thr: thr().toFixed(3), foot: f.v.toFixed(3), max: mx.toFixed(3), still: (AI.still || 0).toFixed(2), vel: spider.vel.toFixed(3), kind: AI.kind, feet: spider.legs.map(l => l.node) }; }, fast: n => { for (let i = 0; i < n; i++) simStep(1 / 30); }, log: () => [...document.querySelectorAll('#log li')].map(l => l.textContent).reverse(), S, W, AI, BUILD, get spider() { return spider; }, get insects() { return insects; }, get web() { return WEB; }, loadSpecies, instantWeb, startBuild, spawnPrey, cutAlong, toScreen, screenNode, np, setTool, skipStage };
+window.silk = { camWindow: v => camWindow(v), hitSpider: (x, y) => hitSpider(x, y), touches: () => AI.touches, dbg: () => { const f = footVib(); let mx = 0; for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) mx = Math.max(mx, W.sig[i]); return { noise: AI.noise.toFixed(3), thr: thr().toFixed(3), foot: f.v.toFixed(3), max: mx.toFixed(3), still: (AI.still || 0).toFixed(2), vel: spider.vel.toFixed(3), kind: AI.kind, feet: spider.legs.map(l => l.node) }; }, fast: n => { for (let i = 0; i < n; i++) simStep(1 / 30); }, log: () => [...document.querySelectorAll('#log li')].map(l => l.textContent).reverse(), S, W, AI, BUILD, get spider() { return spider; }, get insects() { return insects; }, get web() { return WEB; }, loadSpecies, instantWeb, startBuild, spawnPrey, cutAlong, toScreen, screenNode, np, setTool, skipStage };
 }
 </script></body></html>
