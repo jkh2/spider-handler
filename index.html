@@ -668,8 +668,48 @@ function grassBlade(h, w, col) {
   for (let i = 0; i < p.count; i++) { const y = p.getY(i) / h + .5; p.setX(i, p.getX(i) * (1 - y * .92)); p.setZ(i, bend * y * y); p.setY(i, y * h); }
   g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .6 }));
 }
+const DEF_SUN = LIGHT.sunDir.clone(); let envTick = null;
+const moteMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uScale: { value: 500 }, uT: { value: 0 } },
+  vertexShader: 'attribute float aS; attribute float aP; uniform float uScale; uniform float uT; varying float vA; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=max(1.2,aS*uScale/-mv.z); vA=.35+.65*pow(.5+.5*sin(uT*2.3+aP*6.28),3.); }',
+  fragmentShader: 'varying float vA; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.) discard; gl_FragColor=vec4(vec3(1.,.9,.7)*1.6*vA*(1.-r),1.); }' });
+function houseCorner() {
+  LIGHT.sunDir.set(-.12, .42, -1).normalize(); sun.position.copy(LIGHT.sunDir).multiplyScalar(10); sun.color.set('#ffd49a'); sun.intensity = 2.3; hemi.intensity = .7;
+  const winC = V3(.48, .2, WALL + .004), ww = .64, wh = .56;
+  const outT = getTex('outside', () => { const [c, g] = cv(256, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.55, '#f1f0d8'); gr.addColorStop(.75, '#c9dba6'); gr.addColorStop(1, '#a9c486'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 40; i++) softBlob(g, R() * 256, 150 + R() * 110, 20 + R() * 50, 'rgba(120,160,90,A)', .35); return tex(c); });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ map: outT, color: new THREE.Color(1.3, 1.24, 1.1), fog: false })); glass.position.copy(winC); envGroup.add(glass);
+  const paint = new THREE.MeshStandardMaterial({ color: '#e6dfcf', roughness: .55 });
+  const bar = (w, h, d, x, y, z = .02) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); m.position.set(winC.x + x, winC.y + y, winC.z + z); envGroup.add(m); };
+  bar(ww + .12, .06, .045, 0, wh / 2 + .03); bar(ww + .12, .06, .045, 0, -wh / 2 - .03); bar(.06, wh, .045, -ww / 2 - .03, 0); bar(.06, wh, .045, ww / 2 + .03, 0); bar(ww, .022, .03, 0, 0); bar(.022, wh, .03, 0, 0);
+  bar(ww + .28, .03, .13, 0, -wh / 2 - .075, .065);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(6, .11, .025), paint); base.position.set(0, FLOOR + .055, WALL + .013); envGroup.add(base);
+  // light shaft from the window to the floor
+  const d = LIGHT.sunDir.clone().negate(); const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => winC.clone().add(V3(sx * ww / 2, sy * wh / 2, .01)));
+  const far = corners.map(c => c.clone().addScaledVector(d, (FLOOR + .003 - c.y) / d.y));
+  const pos = [], at = []; const quad = (a, b) => { pos.push(...corners[a].toArray(), ...corners[b].toArray(), ...far[b].toArray(), ...corners[a].toArray(), ...far[b].toArray(), ...far[a].toArray()); at.push(0, 0, 1, 0, 1, 1); };
+  quad(0, 1); quad(1, 2); quad(2, 3); quad(3, 0);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1));
+  const shaft = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute float aT; varying float vT; void main(){ vT=aT; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying float vT; void main(){ gl_FragColor=vec4(vec3(1.,.86,.62)*.045*smoothstep(0.,.12,vT)*(1.-vT*.8),1.); }' })); envGroup.add(shaft);
+  const patchT = getTex('patch', () => { const [c, g] = cv(256, 256); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = '#fff'; g.fillRect(14, 14, 228, 228); g.shadowBlur = 6; g.fillStyle = '#000'; g.fillRect(124, 0, 8, 256); g.fillRect(0, 124, 256, 8); return tex(c, false); });
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([...far[0].toArray(), ...far[1].toArray(), ...far[2].toArray(), ...far[0].toArray(), ...far[2].toArray(), ...far[3].toArray()], 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+  const patch = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: patchT, color: new THREE.Color(.75, .6, .4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); envGroup.add(patch);
+  // dust motes drifting in the beam
+  const NM = 320, mp = new Float32Array(NM * 3), ms = new Float32Array(NM), mph = new Float32Array(NM), st = [];
+  for (let i = 0; i < NM; i++) { st.push([rr(-.5, .5), rr(-.5, .5), R() * .9, R() * 6.28]); ms[i] = rr(.0025, .007); mph[i] = R(); }
+  const mg = new THREE.BufferGeometry(); const mpa = new THREE.BufferAttribute(mp, 3); mpa.setUsage(THREE.DynamicDrawUsage); mg.setAttribute('position', mpa); mg.setAttribute('aS', new THREE.BufferAttribute(ms, 1)); mg.setAttribute('aP', new THREE.BufferAttribute(mph, 1)); mg.boundingSphere = new THREE.Sphere(V3(), 50);
+  const motes = new THREE.Points(mg, moteMat); motes.frustumCulled = false; envGroup.add(motes);
+  const at2 = (u, v, t) => { const w0 = winC.clone().add(V3(u * ww, v * wh, .01)); return w0.addScaledVector(d, t * (FLOOR - w0.y) / d.y); };
+  envTick = (dt, time) => { moteMat.uniforms.uT.value = time; moteMat.uniforms.uScale.value = dropMat.uniforms.uScale.value;
+    for (let i = 0; i < NM; i++) { const s = st[i]; s[2] += dt * .006; s[0] += Math.sin(time * .21 + s[3]) * dt * .012; s[1] += Math.cos(time * .17 + s[3] * 1.3) * dt * .01; if (s[2] > .92) { s[2] = 0; s[0] = rr(-.5, .5); s[1] = rr(-.5, .5); } s[0] = clamp(s[0], -.5, .5); s[1] = clamp(s[1], -.5, .5); const p = at2(s[0], s[1], s[2]); mp[i * 3] = p.x; mp[i * 3 + 1] = p.y; mp[i * 3 + 2] = p.z; }
+    mpa.needsUpdate = true; };
+  // dust bunnies
+  const fluffT = getTex('fluff', () => { const [c, g] = cv(128, 128); g.strokeStyle = 'rgba(190,180,165,.5)'; for (let i = 0; i < 260; i++) { const a = R() * 6.28, r0 = R() * 20, r1 = 25 + R() * 36; g.lineWidth = .6 + R(); g.beginPath(); g.moveTo(64 + Math.cos(a) * r0, 64 + Math.sin(a) * r0); g.quadraticCurveTo(64 + Math.cos(a + .4) * r1 * .7, 64 + Math.sin(a + .4) * r1 * .7, 64 + Math.cos(a + R()) * r1, 64 + Math.sin(a + R()) * r1); g.stroke(); } return tex(c); });
+  for (const [x, z, s] of [[-.85, WALL + .09, .12], [.95, WALL + .14, .08], [-.2, .35, .05]]) { const sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: fluffT, color: '#8f877b', transparent: true, depthWrite: false })); sp2.scale.set(s, s * .55, 1); sp2.position.set(x, FLOOR + s * .2, z); envGroup.add(sp2); }
+}
 function buildEnv(sp, B) {
-  clearGroup(envGroup); const kind = sp.env;
+  clearGroup(envGroup); const kind = sp.env; LIGHT.sunDir.copy(DEF_SUN); sun.position.copy(DEF_SUN).multiplyScalar(10); sun.color.set('#ffdcaa'); hemi.intensity = 1; envTick = null;
   backdrop.material.map = paintBackdrop(kind); backdrop.material.color.set(kind === 'cobweb' ? '#d8d8d8' : '#c4c4c4'); backdrop.material.needsUpdate = true;
   buildMidLeaves(kind);
   scene.fog.color.set(kind === 'cobweb' ? '#3a3226' : '#a8c38c'); scene.fog.density = kind === 'cobweb' ? .1 : .06;
@@ -701,6 +741,7 @@ function buildEnv(sp, B) {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshStandardMaterial({ map: wallT, color: '#c8bca8', roughness: .95 })); wall.position.set(0, 0, WALL - .005); envGroup.add(wall);
     const floorT = getTex('floor', () => { const t = groundTexture('cobweb').clone(); t.needsUpdate = true; return t; });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: floorT, roughness: .9, color: '#9a8a70' })); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR; floor.position.z = .6; envGroup.add(floor);
+    houseCorner();
     for (let i = 0; i < 14; i++) { const d = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(.008, .025)), new THREE.MeshStandardMaterial({ color: pick(['#4a3b2a', '#6a5a44', '#2e2519']), roughness: .9 })); d.position.set(rr(-1, 1), FLOOR + .006, rr(-.5, .8)); envGroup.add(d); }
   } else if (kind === 'sheet') {
     const gt = getTex('ground', () => groundTexture('sheet'));
@@ -1159,7 +1200,7 @@ function loadSpecies(id, build = true) {
   WEB = SP.gen(Object.assign({ BL: SP.body.BL }, SP.P));
   buildEnv(SP, WEB);
   insects.forEach(i => i.remove()); insects = []; dust.length = 0;
-  if (spider) spider.dispose(); spider = new Spider(SP);
+  clearDecor(); if (spider) spider.dispose(); spider = new Spider(SP);
   BUILD.stages = WEB.steps.filter(s => s.op === 'stage').map(s => s.id);
   AI.task = null; AI.kind = 'idle'; AI.damage = []; AI.pend = []; AI.feeding = null; AI.hold = false; S.clock = 0; AI.touches = []; AI.dropAtt = -1;
   camera.position.set(...SP.cam); controls.target.set(...SP.target); controls.update();
@@ -1172,7 +1213,7 @@ function loadSpecies(id, build = true) {
 function firstPos() { for (const st of WEB.steps) { if (st.op === 'float') return nh(st.a); if (st.op === 'lay') { const s = WEB.segs[st.s]; return nh(st.from ?? s.a); } } return V3(); }
 function startBuild() {
   loadWeb(WEB); BUILD.on = true; BUILD.paused = false; BUILD.i = 0; BUILD.cur = null; BUILD.si = -1; AI.task = null; AI.hold = false;
-  insects.forEach(i => i.remove()); insects = [];
+  insects.forEach(i => i.remove()); insects = []; clearDecor();
   spider.place(firstPos(), V3(1, 0, 0)); spider.pose = 'normal'; spider.holdMode = false; spider.restFace = null;
   $('#buildBtn').textContent = 'Restart build'; renderStagebar();
 }
@@ -1180,7 +1221,7 @@ function applyStep(st) { if (st.op === 'lay') activate(st.s); else if (st.op ===
 function settle(n) { for (let i = 0; i < n; i++) physics(1 / 60); }
 function instantWeb() {
   AI.touches = []; AI.dropAtt = -1; if (spider) { spider.dropping = false; spider.act = null; }
-  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.paused = false; BUILD.cur = null; W.growing = -1; pruneFloating(); settle(150); toRest(true);
+  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.paused = false; BUILD.cur = null; W.growing = -1; pruneFloating(); settle(150); toRest(true); clearDecor(); decorateHouse();
   BUILD.si = BUILD.stages.length - 1; const [t, x] = stageInfo('wait'); setNarr(t, x); renderStagebar(); $('#buildBtn').textContent = 'Watch it build';
 }
 function skipStage() {
@@ -1188,7 +1229,7 @@ function skipStage() {
   let last = -1; while (BUILD.i < WEB.steps.length) { const st = WEB.steps[BUILD.i]; if (st.op === 'stage' && last >= 0) break; BUILD.i++; if (st.op === 'stage') { setStage(st.id); last = 0; continue; } applyStep(st); if (st.op === 'lay') last = st.s; }
   W.growing = -1; supportTick(); if (last > 0) { spider.place(np(W.b[last]), spider.fwd); } if (BUILD.i >= WEB.steps.length) finishBuild();
 }
-function finishBuild() { BUILD.on = false; BUILD.paused = false; W.stay.fill(0); pruneFloating(); W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
+function finishBuild() { BUILD.on = false; BUILD.paused = false; W.stay.fill(0); pruneFloating(); decorateHouse(); W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
 function toRest(snap) {
   const m = WEB.meta; const rn = m.rest; spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null;
   if (SP.beh.launch) { spider.place(restPoint(), V3(1, 0, 0)); grip(true); return; }
@@ -1457,6 +1498,21 @@ function* dropSeq() {
   AI.dropAtt = -1; spider.ride(att);
 }
 
+/* ================= house spider's corner: her old molt and drained husks ================= */
+let ghost = null, ghostNode = -1;
+function clearDecor() { if (ghost) { ghost.dispose(); ghost = null; } }
+function decorateHouse() {
+  clearDecor(); if (S.sp !== 'parasteatoda') return;
+  const c = []; for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.pin[i] || liveSegs(i) < 2) continue; const p = np(i); if (p.y > .3 && p.y < .74 && Math.abs(p.x) < .55 && p.distanceTo(np(WEB.meta.rest)) > .2) c.push(i); }
+  if (c.length < 4) return;
+  for (const k of ['fly', 'fly', 'moth']) { const q = new Insect(k); insects.push(q); q.nodes = [pick(c)]; q.state = 'stuck'; q.stored = true; q.oldHusk = true; q.venom = 1; q.E = 0; q.wrap = rr(.03, .12); q.spinRate = 0; q.center(q.pos); q.q.setFromEuler(new THREE.Euler(rr(0, 6), rr(0, 6), rr(0, 6)));
+    q.g.traverse(m => { if (m.material && m !== q.shell) { m.material.color && m.material.color.multiplyScalar(.42).lerp(new THREE.Color('#6b5a44'), .35); if ('roughness' in m.material) m.material.roughness = 1; } }); }
+  ghost = new Spider(SP); ghostNode = pick(c); ghost.place(np(ghostNode).add(V3(0, -.04, 0)), V3(rr(-1, 1), 0, rr(-1, 1)).normalize()); ghost.act = { type: 'curl', t: 0, dur: 1e9 };
+  const mats = new Set(); ghost.g.traverse(m => m.material && mats.add(m.material)); ghost.legs.forEach(l => l.meshes.concat(l.joints).forEach(m => mats.add(m.material)));
+  mats.forEach(m => { m.transparent = true; m.opacity = .42; m.depthWrite = false; m.color && m.color.set('#eadfc6'); if ('clearcoat' in m) m.clearcoat = .8; });
+}
+function decorTick(dt) { if (ghost && W.st[ghostNode]) { ghost.pos.copy(np(ghostNode)).add(V3(0, -.04, 0)); ghost.update(Math.max(dt, 1e-4), false); } else if (ghost && !W.st[ghostNode]) clearDecor(); }
+
 /* ================= damage and repair ================= */
 function registerCut(s) { const ty = W.typ[s]; AI.damage.push({ s, ty, a: W.a[s], b: W.b[s], p: np(W.a[s]).lerp(np(W.b[s]), .5) }); AI.dmgT = .8; }
 function damageReport() {
@@ -1549,7 +1605,7 @@ function aiTick(dt) {
   }
   if (!AI.task && AI.kind !== 'feed' && AI.pend.length && (AI.pend[0].at || 0) <= S.clock) { const j = AI.pend.shift(); AI.rep = j.rep; startTask('repair', repairSeq(j.rep)); }
   if (AI.task) { const g = AI.task; const r = g.next(dt); if (r.done && AI.task === g) { AI.task = null; if (AI.kind !== 'feed') AI.kind = 'idle'; } }
-  if (AI.feeding) { AI.feedT -= dt; if (AI.feedT <= 0) { const p = AI.feeding; AI.feeding = null; p.state = 'husk'; p.vel.set(rr(-.1, .1), .1, rr(-.1, .1)); log('Done feeding', 'She drops the drained husk.'); AI.kind = 'idle'; const saved = insects.find(q => q.stored && q.state === 'stuck' && q.pos.distanceTo(spider.pos) < spider.BL * 4); if (saved) { saved.stored = false; saved.nodes = []; log('Back to the saved meal', 'She picks up the one she set aside earlier.'); feedStart(saved); } if (AI.pend.length === 0) { const [t, x] = stageInfo('wait'); setNarr(t, x); } } }
+  if (AI.feeding) { AI.feedT -= dt; if (AI.feedT <= 0) { const p = AI.feeding; AI.feeding = null; p.state = 'husk'; p.vel.set(rr(-.1, .1), .1, rr(-.1, .1)); log('Done feeding', 'She drops the drained husk.'); AI.kind = 'idle'; const saved = insects.find(q => q.stored && !q.oldHusk && q.state === 'stuck' && q.pos.distanceTo(spider.pos) < spider.BL * 4); if (saved) { saved.stored = false; saved.nodes = []; log('Back to the saved meal', 'She picks up the one she set aside earlier.'); feedStart(saved); } if (AI.pend.length === 0) { const [t, x] = stageInfo('wait'); setNarr(t, x); } } }
 }
 function updateHeld() {
   if (spider.dropping && AI.dropAtt >= 0) tempLine(np(AI.dropAtt), spider.spinneret(), T.FRAME, 1.3); else if (AI.dropAtt >= 0 && W.st[AI.dropAtt]) tempLine(np(AI.dropAtt), spider.spinneret(), T.FRAME, 1.3);
@@ -1739,13 +1795,13 @@ const GUIDE = {
   araneus: { web: 'A vertical orb: frame, around 25-30 spokes, a hub, and a sticky capture spiral that extends further below the hub than above it.', build: ['Starts among irregular supports. Early threads converge at a provisional hub; the upper bridge becomes the first frame thread.', 'Frame and spoke construction overlap, and the hub shifts as the structure develops.', 'A widely spaced temporary spiral goes out from the hub; then she reverses and lays the sticky spiral inward, removing the temporary one as she goes.'], prey: ['Waits head-down at the hub. In fruit-fly trials: an orienting turn, tugs on the spokes, then a dash.', 'Wind slowed spiders running to trapped flies, and the flies escaped sooner. Turn the wind up and watch.'], repair: ['Cut an anchor (drag across one of the lines out to the twigs): the sector sags. Some spiders respond at once; others wait up to about 1,000 seconds. She faces the sector, tugs threads, and adds frame silk, sometimes a new anchor. Much of the catching area reopens, with a hole still visible.', 'Cut only capture spiral: in experiments this did not trigger the same repair. The hole stays.'], src: [['Zschokke, early orb construction', 'https://european-arachnology.org/esa/wp-content/uploads/2015/08/523-541_Zschokke.pdf'], ['Peters, construction sequence', 'https://www.drpeterwitt.com/wp-content/uploads/1970-AnimalBehaviourOrbWeb-SML.pdf'], ['Prey response, J Exp Biol', 'https://doi.org/10.1242/jeb.234070'], ['Wind and prey capture', 'https://pubmed.ncbi.nlm.nih.gov/21993581/'], ['Tew, Adamson & Hesselberg, repair', 'https://doi.org/10.1016/j.anbehav.2015.02.016'], ['Comparison of damage treatments', 'https://doi.org/10.1636/JoA-S-21-008']] },
   uloborus: { web: 'A roughly horizontal orb. No glue: the capture thread is cribellate silk, a mat of extremely fine dry fibres combed out by a row of bristles on the hind legs.', build: ['Explores and lays an irregular preliminary web; early lines can be replaced.', 'Frame and spokes, then a temporary spiral, then the cribellate capture spiral.', 'A tracking study found recognisable sequences of leg actions in each phase, with both typical and atypical progressions.'], prey: ['Orients along the spoke carrying the strongest vibration. When the signal weakens she often crouches or shakes the web.', 'The fly tends to freeze while she moves and struggle while she is still, so both animals set the timing of the approach.', 'Uloborids have no venom glands. Restraint is all silk: extensive wrapping.'], repair: ['Small hole: one or more dry lines between surviving structural threads.', 'Damaged frame: tightened with additional strands.', 'Destroyed sector (cut several spokes): she supports the edges first; full replacement of spokes and capture silk waits for her early-morning building period. The rest of the orb stays usable.'], src: [['Corver et al., construction tracking', 'https://doi.org/10.1016/j.cub.2021.09.030'], ['Eberhard 1972, construction and repair', 'https://stri-apps.si.edu/docs/publications/pdfs/1972_Eberhard_%20JZool_The_web_Uloborus_diversus_1.pdf'], ['Hung et al., prey response', 'https://doi.org/10.1371/journal.pcbi.1014802'], ['Uloborid prey wrapping', 'https://stri-apps.si.edu/docs/publications/pdfs/2006_uloborid_wrapping_Naturwiss.pdf']] },
   hyptiotes: { web: 'Four spokes in a triangle crossed by dry cribellate capture threads. A single trap line runs from the apex to the spider, who holds it in front and an anchor line behind.', build: ['In one directly observed build: two spokes first, then the frame, then the other two spokes, then a temporary spiral. That is a sample size of one.', 'Hatchlings begin building triangles at their third instar; adult males stop building capture webs.'], prey: ['She hauls backward in several strokes to tension the web. On release, spider and web jump forward about 2-3 cm. She stops abruptly; the silk keeps moving and folds around the fly. Up to four more capture threads touched the prey in experiments.', 'She can tighten and release again. Try slow motion.'], repair: ['Releasing her grip leaves the anchor available for reloading. Cutting the anchor removes the load path, so launching is disabled until tension is restored. That is a mechanical inference; no post-cut repair sequence is documented, so the repair shown is an approximation.'], src: [['Eberhard, early construction (JoA 18)', 'https://www.americanarachnology.org/journal-joa/joa-all-volumes/detail/article/download/JoA_v18_p205.pdf/'], ['Opell, development and geometry (JoA 10)', 'https://www.americanarachnology.org/journal-joa/joa-all-articles/article/download/JoA_v10_p185.pdf/'], ['Han et al., high-speed capture', 'https://doi.org/10.1073/pnas.1821419116']] },
-  parasteatoda: { web: 'A three-dimensional cobweb under cover: a firmly anchored upper scaffold and tangle, with gumfoot lines running down to the floor, sticky near the bottom.', build: ['Gumfoot construction is the most reproducible move: along a support, attach a dragline, drop to the floor, walk about one body length, anchor, then turn and climb back, doubling the line.'], prey: ['A crawling insect touches the sticky base. The weak floor attachment peels loose and tension from above hoists the prey. The upper scaffold, more strongly attached, stays put.', 'Flying insects can also tangle in the scaffold overhead: a second way to catch prey.', 'Comb-footed spiders use their hind legs to apply sticky silk to prey.'], repair: ['A released gumfoot is a successful trap. New gumfoots are spun in later bouts. No specific delay between damage and replacement was established in the sources.'], src: [['Benjamin & Zschokke 2003', 'https://www2.gwu.edu/~spiders/content/people/Benjamin%20%26%20Zschokke%202003.pdf'], ['Gumfoot attachment mechanics', 'https://doi.org/10.1038/ncomms2099'], ['Barrantes & Eberhard 2007, wrapping', 'https://stri-apps.si.edu/docs/publications/pdfs/09_2007_Barrantes_Eberhard_J_Nat_Hist.pdf'], ['House spider fact sheet', 'https://webdoc.agsci.colostate.edu/bspm/InsectInformation/FactSheets/AHouseSpider.pdf']] },
+  parasteatoda: { web: 'A three-dimensional cobweb under cover: a firmly anchored upper scaffold and tangle, with gumfoot lines running down to the floor, sticky near the bottom.', build: ['Gumfoot construction is the most reproducible move: along a support, attach a dragline, drop to the floor, walk about one body length, anchor, then turn and climb back, doubling the line.'], prey: ['A crawling insect touches the sticky base. The weak floor attachment peels loose and tension from above hoists the prey. The upper scaffold, more strongly attached, stays put.', 'Flying insects can also tangle in the scaffold overhead: a second way to catch prey.', 'Comb-footed spiders use their hind legs to apply sticky silk to prey.'], spot: ['Her old skin. Spiders grow by molting, and house spiders often leave the empty exoskeleton hanging in the web: look for the pale, see-through spider in the tangle.', 'Drained husks of earlier meals, left in the scaffold.', 'Dust drifting in the sunbeam from the window behind her web. Cobwebs are easiest to see exactly like this: backlit.'], repair: ['A released gumfoot is a successful trap. New gumfoots are spun in later bouts. No specific delay between damage and replacement was established in the sources.'], src: [['Benjamin & Zschokke 2003', 'https://www2.gwu.edu/~spiders/content/people/Benjamin%20%26%20Zschokke%202003.pdf'], ['Gumfoot attachment mechanics', 'https://doi.org/10.1038/ncomms2099'], ['Barrantes & Eberhard 2007, wrapping', 'https://stri-apps.si.edu/docs/publications/pdfs/09_2007_Barrantes_Eberhard_J_Nat_Hist.pdf'], ['House spider fact sheet', 'https://webdoc.agsci.colostate.edu/bspm/InsectInformation/FactSheets/AHouseSpider.pdf']] },
   agelenopsis: { web: 'A flat, non-sticky sheet running back into a sheltered funnel, with strands above that knock flying insects down onto it.', build: ['Silk is added over time. In a lab study spiders could already catch prey within an hour, when the web was a few barely visible threads.'], prey: ['She waits in the funnel, runs onto the sheet, and bites if she gets there in time.', 'High-speed recordings: an average of 2.2 stops per run (SD 1.6), mean maximum approach speed 37 body lengths per second (SD 15). Prey may keep walking or fly off. Lab figures from a meeting abstract.'], repair: ['Continued addition of silk is documented, but no reaction time or patching route for a fresh tear. Here the hole stays and new sheet silk is laid over it in a later bout: an approximation.'], src: [['Spagna & Lewin, SICB abstract', 'https://sicb.org/abstracts/minimum-requirements-for-an-effective-web-in-the-grass-spider-agelenopsis-pennsylvanica/'], ['Grass spider genus account', 'https://www.bugguide.net/node/view/2001']] }
 };
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function openGuide() {
   const g = GUIDE[S.sp], sp = SP; const ul = a => '<ul>' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-  $('#guideBody').innerHTML = `<h2 id="gTitle">${esc(sp.name)}</h2><p class="sci">${esc(sp.sci)} · ${esc(sp.fam)}</p><p>${esc(g.web)}</p><h4>How she builds</h4>${ul(g.build)}<h4>When something lands</h4>${ul(g.prey)}<h4>When the web breaks</h4>${ul(g.repair)}<h4>If you touch her</h4><p>${esc(DEFENSE[S.sp])} Use the Touch tool and tap her body, or point at her with Hands on.</p><h4>Try this</h4><ul><li>Silk types view colours each thread by the gland it comes from.</li><li>Vibration view shows what she feels. Her brain gets only the vibration under her own feet, never the insect's position.</li><li>Slow motion slows everything, physics included.</li></ul><h4>Sources</h4><ul>${g.src.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--silk)">${esc(t)}</a></li>`).join('')}</ul><p class="caveat">Behaviour is modelled on the studies above and compressed in time; spiders here are drawn larger than life relative to their webs. Where the sources are silent, the app says so and labels its approximation. Defensive responses come from general knowledge of these spider groups, not from the research handoff. Created by James Keith Harwood II. Design and code by Claude (Anthropic), partner and collaborator. Spider research by ChatGPT Astra (OpenAI).</p>`;
+  $('#guideBody').innerHTML = `<h2 id="gTitle">${esc(sp.name)}</h2><p class="sci">${esc(sp.sci)} · ${esc(sp.fam)}</p><p>${esc(g.web)}</p><h4>How she builds</h4>${ul(g.build)}<h4>When something lands</h4>${ul(g.prey)}<h4>When the web breaks</h4>${ul(g.repair)}${g.spot ? '<h4>Things to spot in her corner</h4>' + ul(g.spot) : ''}<h4>If you touch her</h4><p>${esc(DEFENSE[S.sp])} Use the Touch tool and tap her body, or point at her with Hands on.</p><h4>Try this</h4><ul><li>Silk types view colours each thread by the gland it comes from.</li><li>Vibration view shows what she feels. Her brain gets only the vibration under her own feet, never the insect's position.</li><li>Slow motion slows everything, physics included.</li></ul><h4>Sources</h4><ul>${g.src.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--silk)">${esc(t)}</a></li>`).join('')}</ul><p class="caveat">Behaviour is modelled on the studies above and compressed in time; spiders here are drawn larger than life relative to their webs. Where the sources are silent, the app says so and labels its approximation. Defensive responses come from general knowledge of these spider groups, not from the research handoff. Created by James Keith Harwood II. Design and code by Claude (Anthropic), partner and collaborator. Spider research by ChatGPT Astra (OpenAI).</p>`;
   $('#guide').hidden = false; $('#guideClose').focus();
 }
 
@@ -1792,7 +1848,7 @@ function simStep(rdt) {
   spider.moving = !!moving; spider.update(Math.max(dt, 1e-4), !!moving);
   for (const q of insects) q.update(dt, !!moving);
   insects = insects.filter(q => q.state !== 'gone');
-  updateHeld();
+  updateHeld(); decorTick(dt); if (envTick) envTick(dt, W.time);
   for (const d of dust) { d.p.addScaledVector(d.v, dt); d.v.y -= dt * .05; d.life -= dt; if (d.life > 0) tempLine(d.p, d.p.clone().add(V3(.002, .002, 0)), T.SHEET, 2, Math.min(1, d.life)); }
   for (let i = dust.length - 1; i >= 0; i--) if (dust[i].life <= 0) dust.splice(i, 1);
 }
