@@ -990,7 +990,7 @@ class Spider {
     return best;
   }
   update(dt, moving) {
-    if (!moving && this.rideNode >= 0 && W.st[this.rideNode]) this.pos.copy(np(this.rideNode, _v2)).add(this.rideOff);
+    if (!moving && !this.holdMode && this.rideNode >= 0 && W.st[this.rideNode]) this.pos.copy(np(this.rideNode, _v2)).add(this.rideOff);
     const mv = this.pos.clone().sub(this.lastPos); const sp = mv.length() / Math.max(dt, 1e-4); this.vel = lerp(this.vel, sp, .3); this.lastPos.copy(this.pos);
     // orientation
     const upT = this.upPref();
@@ -1194,7 +1194,7 @@ function restPoint() { const m = WEB.meta; return nh(m.H).add(V3(-spider.BL * .5
 function grip(on) {
   const m = WEB.meta; AI.hold = on; spider.holdMode = on; W.hold[m.H] = on ? 1 : 0; W.hold[m.H2] = on ? 1 : 0;
   if (on) { wake(m.H); wake(m.H2); AI.restX = spider.pos.x; const h2 = spider.pos.clone().addScaledVector(spider.fwd, -spider.BL * .85); W.pos.set([h2.x, h2.y, h2.z], m.H2 * 3); W.prev.set([h2.x, h2.y, h2.z], m.H2 * 3);
-    W.rl[m.anchorLine] = np(m.H2).distanceTo(np(m.tw)) * .985; gripUpdate(); W.rl[m.trap] = np(m.apex).distanceTo(np(m.H)) * .975; }
+    W.rl[m.anchorLine] = np(m.H2).distanceTo(np(m.tw)) * .985; gripUpdate(); const rp = restPoint().addScaledVector(spider.fwd, spider.BL * .55); W.rl[m.trap] = nh(m.apex).distanceTo(rp) * .975; spider.rideNode = -1; }
 }
 function gripUpdate() {
   if (!AI.hold) return; const m = WEB.meta; const f = spider.fwd; const BL = spider.BL;
@@ -1294,7 +1294,7 @@ function* returnSeq() {
   if (SP.beh.launch) { yield* goNode(m.H, speedNow(SP.beh.speed)); const p = restPoint(); while (spider.pos.distanceTo(p) > .002) { const dt = yield; spider.moveToward(p, .3 * dt); } spider.fwd.set(1, 0, 0); grip(true); if (linkHH >= 0) { cutSeg(linkHH); linkHH = -1; } }
   else yield* goNode(m.rest, speedNow(SP.beh.speed) * .7);
   if (BUILD.on && BUILD.paused) { const p = AI.held || AI.feeding; if (p) { p.stored = true; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [m.rest]; AI.held = null; AI.feeding = null; log('Meal stashed', 'She leaves the fly in the funnel for later.'); } resumeBuild(); return; }
-  spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null; spider.ride(m.rest);
+  spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null; if (!AI.hold) spider.ride(m.rest);
   if (AI.held) { feedStart(AI.held); } else if (AI.feeding) { AI.kind = 'feed'; AI.task = null; }
 }
 let linkHH = -1;
@@ -1346,7 +1346,7 @@ function* dashSeq(target) { // grass spider: fast runs broken by stops and headi
 function* launchSeq(target) {
   const m = WEB.meta; const BL = spider.BL;
   if (W.act[m.anchorLine] !== 1) { log('No launch', 'The anchor line is cut, so she cannot load the web.'); return; }
-  const base = spider.pos.clone(); const prey = preyNear(np(target), .2); AI.extra = 0;
+  const base = restPoint(); const prey = preyNear(np(target), .2); AI.extra = 0; while (spider.pos.distanceTo(base) > .002) { const dt = yield; spider.moveToward(base, .4 * dt); }
   for (let r = 0; r < 2; r++) {
     setNarr('Loading the spring', 'She hauls backward hand over hand, pulling the four spokes and every capture thread tight.');
     log(r ? 'Tighten again' : 'Hauling back', r ? 'The prey is still struggling, so she reloads the web.' : 'Hand-over-hand pulls on the trap line.');
