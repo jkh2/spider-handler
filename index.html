@@ -188,7 +188,7 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem('s
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 0.93;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.01, 120);
@@ -256,10 +256,10 @@ function paintBackdrop(kind) {
   let su = ((ph / (2 * Math.PI)) % 1 + 1) % 1, sx = su * W, sy = th / Math.PI * H;
   const greens = ground ? ['rgba(90,75,55,A)', 'rgba(40,34,26,A)', 'rgba(150,120,80,A)'] : ['rgba(40,78,36,A)', 'rgba(92,140,62,A)', 'rgba(150,190,98,A)', 'rgba(22,44,22,A)', 'rgba(190,210,130,A)'];
   for (let i = 0; i < 420; i++) { const x = R() * W, y = H * (0.15 + R() * 0.85), r = 30 + R() * 150; softBlob(g, x, y, r, pick(greens), 0.25 + R() * 0.45); }
-  for (let k = -1; k <= 1; k++) { softBlob(g, sx + k * W, sy, 520, 'rgba(255,246,214,A)', ground ? .25 : .95); softBlob(g, sx + k * W, sy, 170, 'rgba(255,255,240,A)', ground ? .3 : 1); }
+  for (let k = -1; k <= 1; k++) { softBlob(g, sx + k * W, sy, 520, 'rgba(255,246,214,A)', ground ? .25 : .72); softBlob(g, sx + k * W, sy, 170, 'rgba(255,255,240,A)', ground ? .3 : .78); }
   for (let i = 0; i < 260; i++) {
     const near = R() < 0.6; const x = near ? sx + gauss() * 260 : R() * W, y = near ? sy + gauss() * 160 : H * (0.1 + R() * 0.7), r = 4 + R() * 22;
-    g.globalAlpha = ground ? 0.15 : 0.18 + R() * 0.4; g.fillStyle = R() < .5 ? '#fff9e0' : '#e8ffd0'; g.beginPath(); g.arc(((x % W) + W) % W, y, r, 0, 7); g.fill();
+    g.globalAlpha = ground ? 0.12 : 0.12 + R() * 0.3; g.fillStyle = R() < .5 ? '#fff9e0' : '#e8ffd0'; g.beginPath(); g.arc(((x % W) + W) % W, y, r, 0, 7); g.fill();
     g.globalAlpha *= 1.5; g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.stroke();
   }
   g.globalAlpha = 1;
@@ -612,7 +612,7 @@ const SPECIES = {
     body: { BL: .19, ceph: [.36, .31, .18], cephCol: '#6a4a2b', abd: [.62, .56, .5], pat: 'cross', legs: [1.25, 1.12, .86, 1.06], legCol: '#9c7649', band: '#3a2614', rough: .55, sheen: '#e0c090' },
     rest: { pose: 'hub', face: V3(0, -1, 0) }, upMode: 'normal',
     beh: { detect: .45, probe: 'tug', speed: .85, windSlow: .45, attack: ['wrap', 'bite', 'wait', 'cut', 'carry', 'feed'], small: ['bite', 'feedHere'], moth: ['bite', 'wait', 'wrap', 'cut', 'carry', 'feed'], wrapT: 3.2, venom: true },
-    prey: ['fly', 'fruitfly', 'moth'], cam: [0, .02, 2.85], target: [0, .05, 0]
+    prey: ['fly', 'fruitfly', 'moth'], cam: [0, .75, 2.7], target: [0, .02, 0]
   },
   uloborus: {
     name: 'Feather-legged orb weaver', sci: 'Uloborus diversus', fam: 'Uloboridae', icon: 'flat', env: 'orb', gen: genOrb,
@@ -621,7 +621,7 @@ const SPECIES = {
     body: { BL: .14, ceph: [.36, .3, .15], cephCol: '#a58d6c', abd: [.66, .42, .44], pat: 'uloborus', legs: [1.6, 1.0, .78, 1.0], legCol: '#b89c74', band: '#5b4127', rough: .7, sheen: '#efe2c0', feather: true },
     rest: { pose: 'stretch', face: null }, upMode: 'under',
     beh: { detect: .6, probe: 'shake', speed: .6, windSlow: .3, attack: ['wrapLong', 'cut', 'carry', 'feed'], small: ['wrap', 'feedHere'], moth: ['wrapLong', 'cut', 'carry', 'feed'], wrapT: 5.5, venom: false },
-    prey: ['fly', 'fruitfly', 'moth'], cam: [0, 1.25, 2.55], target: [0, -.05, 0]
+    prey: ['fly', 'fruitfly', 'moth'], cam: [.25, -1.85, 1.8], target: [.05, -.62, .22]
   },
   hyptiotes: {
     name: 'Triangle weaver', sci: 'Hyptiotes cavatus', fam: 'Uloboridae', icon: 'tri', env: 'tri', gen: genTriangle,
@@ -637,7 +637,7 @@ const SPECIES = {
     body: { BL: .13, ceph: [.3, .27, .16], cephCol: '#77552f', abd: [.6, .62, .68], pat: 'house', legs: [1.45, 1.12, .9, 1.22], legCol: '#c8a468', band: '#5a3816', rough: .4, sheen: '#e8c890', clear: .4 },
     rest: { pose: 'normal', face: null }, upMode: 'down',
     beh: { detect: .5, probe: 'tug', speed: .7, windSlow: .1, attack: ['comb', 'bite', 'wait', 'comb', 'cut', 'haul', 'feed'], small: ['comb', 'bite', 'cut', 'haul', 'feed'], moth: ['comb', 'bite', 'wait', 'cut', 'haul', 'feed'], wrapT: 3, venom: true },
-    prey: ['beetle', 'fly', 'moth'], cam: [.15, .05, 3.0], target: [0, .05, -.2]
+    prey: ['beetle', 'fly', 'moth'], cam: [.55, -.05, 1.55], target: [.2, .58, -.42]
   },
   agelenopsis: {
     name: 'Grass spider', sci: 'Agelenopsis pennsylvanica', fam: 'Agelenidae', icon: 'sheet', env: 'sheet', gen: genSheet,
@@ -664,7 +664,7 @@ function grassBlade(h, w, col) {
 }
 function buildEnv(sp, B) {
   clearGroup(envGroup); const kind = sp.env;
-  backdrop.material.map = paintBackdrop(kind); backdrop.material.needsUpdate = true;
+  backdrop.material.map = paintBackdrop(kind); backdrop.material.color.set(kind === 'cobweb' ? '#d8d8d8' : '#c4c4c4'); backdrop.material.needsUpdate = true;
   buildMidLeaves(kind);
   scene.fog.color.set(kind === 'cobweb' ? '#3a3226' : '#a8c38c'); scene.fog.density = kind === 'cobweb' ? .1 : .06;
   hemi.color.set(kind === 'cobweb' ? '#e0d2b8' : '#e9f0d4'); hemi.groundColor.set(kind === 'cobweb' ? '#3a2c1c' : '#33502a');
