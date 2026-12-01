@@ -554,7 +554,7 @@ function genSheet(P) {
   const up = V3(0, 1, 0), side = axis.clone().cross(up).normalize(), up2 = side.clone().cross(axis).normalize();
   const funS = [];
   for (let i = 0; i < 7; i++) { ring[i] = []; const t = i / 6, c = mouth.clone().addScaledVector(axis, t), r = lerp(.15, .045, t);
-    for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283; const p = c.clone().addScaledVector(side, Math.cos(a) * r * 1.25).addScaledVector(up2, Math.sin(a) * r * .8); ring[i].push(B.n(p, i === 6)); }
+    for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283; const p = c.clone().addScaledVector(side, Math.cos(a) * r * 1.25).addScaledVector(up2, Math.sin(a) * r * .8); ring[i].push(B.n(p, i === 6 || (i >= 2 && Math.sin(a) < -.5))); }
     for (let j = 0; j < 10; j++) funS.push(B.s(ring[i][j], ring[i][(j + 1) % 10], T.SHEET));
     if (i) for (let j = 0; j < 10; j++) { funS.push(B.s(ring[i - 1][j], ring[i][j], T.SHEET)); if (R() < .5) funS.push(B.s(ring[i - 1][j], ring[i][(j + 1) % 10], T.SHEET)); } }
   const join = []; for (const id of ring[0]) { const p = B.nodes[id].p; const ns = sheet.map(j => [j, B.nodes[j].p.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]).slice(0, 3); ns.forEach(([j]) => join.push(B.s(id, j, T.SHEET))); }
@@ -712,21 +712,21 @@ function buildEnv(sp, B) {
 const MAXN = 7000, MAXS = 16000;
 const W = {
   N: 0, M: 0, pos: new Float32Array(MAXN * 3), prev: new Float32Array(MAXN * 3), home: new Float32Array(MAXN * 3), ext: new Float32Array(MAXN * 3),
-  sig: new Float32Array(MAXN), st: new Uint8Array(MAXN), pin: new Uint8Array(MAXN), vib: new Float32Array(MAXN), hold: new Int8Array(MAXN),
+  sig: new Float32Array(MAXN), stay: new Uint8Array(MAXN), st: new Uint8Array(MAXN), pin: new Uint8Array(MAXN), vib: new Float32Array(MAXN), hold: new Int8Array(MAXN),
   a: new Int32Array(MAXS), b: new Int32Array(MAXS), rl: new Float32Array(MAXS), k: new Float32Array(MAXS), typ: new Uint8Array(MAXS),
   act: new Uint8Array(MAXS), // 0 unlaid, 1 live, 2 growing, 3 cut/removed
   adj: [], glue: [], dew: [], B: null, growing: -1, growFrom: 0, growTip: V3(), time: 0, wind: .25
 };
 function loadWeb(B) {
   W.B = B; W.N = B.nodes.length; W.M = B.segs.length; W.adj = [...Array(W.N)].map(() => []);
-  B.nodes.forEach((nd, i) => { W.home.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pos.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.prev.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pin[i] = nd.pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.sig[i] = 0; W.hold[i] = 0; });
+  B.nodes.forEach((nd, i) => { W.home.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pos.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.prev.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pin[i] = nd.pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.sig[i] = 0; W.hold[i] = 0; W.stay[i] = 0; });
   W.ext.fill(0);
   B.segs.forEach((s, i) => { W.a[i] = s.a; W.b[i] = s.b; W.rl[i] = s.rest; W.k[i] = s.k; W.typ[i] = s.type; W.act[i] = 0; W.adj[s.a].push(i); W.adj[s.b].push(i); });
   W.glue = B.segs.map(s => { if (s.type !== T.STICKY) return null; const n = Math.max(1, Math.round(s.len / .011)); const a = []; for (let i = 0; i < n; i++) a.push((i + .5 + rr(-.2, .2)) / n, rr(.75, 1.25)); return a; });
   W.dew = B.segs.map(s => { if (s.type === T.ANCHOR || R() > (s.type === T.SHEET ? .12 : .32)) return null; const a = []; const n = R() < .2 ? 2 : 1; for (let i = 0; i < n; i++) a.push(rr(.15, .85), rr(.55, 1.6) * (R() < .08 ? 2.2 : 1)); return a; });
   W.growing = -1;
 }
-function addNode(p, pin = false) { const i = W.N++; W.home.set([p.x, p.y, p.z], i * 3); W.pos.set([p.x, p.y, p.z], i * 3); W.prev.set([p.x, p.y, p.z], i * 3); W.pin[i] = pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.adj[i] = []; return i; }
+function addNode(p, pin = false) { const i = W.N++; W.stay[i] = 0; W.hold[i] = 0; W.home.set([p.x, p.y, p.z], i * 3); W.pos.set([p.x, p.y, p.z], i * 3); W.prev.set([p.x, p.y, p.z], i * 3); W.pin[i] = pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.adj[i] = []; return i; }
 function addSeg(a, b, type, restFactor) { const i = W.M++; W.a[i] = a; W.b[i] = b; const L = np(a).distanceTo(np(b)); W.rl[i] = L * (restFactor ?? TT[type]); W.k[i] = TK[type]; W.typ[i] = type; W.act[i] = 0; W.adj[a].push(i); W.adj[b].push(i); W.glue[i] = type === T.STICKY ? [.3, 1, .7, 1] : null; W.dew[i] = null; return i; }
 const np = (i, out = V3()) => out.set(W.pos[i * 3], W.pos[i * 3 + 1], W.pos[i * 3 + 2]);
 const nh = (i, out = V3()) => out.set(W.home[i * 3], W.home[i * 3 + 1], W.home[i * 3 + 2]);
@@ -737,6 +737,8 @@ function cutSeg(s) { if (W.act[s] === 3 || W.act[s] === 0) { W.act[s] = 3; retur
 /* After a tear, anything no longer connected to an anchor falls away. */
 function mainComponent() { const seen = new Uint8Array(W.N), q = []; for (let i = 0; i < W.N; i++) if (W.st[i] && (W.pin[i] || W.hold[i])) { seen[i] = 1; q.push(i); }
   while (q.length) { const i = q.pop(); for (const s of W.adj[i]) { if (W.act[s] !== 1 && W.act[s] !== 2) continue; const j = W.a[s] === i ? W.b[s] : W.a[s]; if (!seen[j]) { seen[j] = 1; q.push(j); } } } return seen; }
+/* While she builds, silk that isn't yet joined to anything anchored stays where she laid it (it is attached as it's spun). */
+function supportTick() { if (BUILD.on && W.B.meta.kind === 'sheet') { for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) W.stay[i] = 1; return; } const seen = mainComponent(); for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) W.stay[i] = seen[i] ? 0 : 1; }
 function pruneFloating() { const seen = mainComponent(); let n = 0; for (let s = 0; s < W.M; s++) if (W.act[s] === 1 && (!seen[W.a[s]] || !seen[W.b[s]])) { cutSeg(s); n++; } return n; }
 function impulse(i, v) { if (W.pin[i] || !W.st[i]) return; W.prev[i * 3] -= v.x; W.prev[i * 3 + 1] -= v.y; W.prev[i * 3 + 2] -= v.z; }
 function force(i, x, y, z) { W.ext[i * 3] += x; W.ext[i * 3 + 1] += y; W.ext[i * 3 + 2] += z; }
@@ -749,7 +751,7 @@ function physics(dt) {
   const gust = W.wind * (0.55 + 0.45 * Math.sin(t * .63) * Math.sin(t * 1.71 + 1.3) + 0.25 * Math.sin(t * 3.1));
   for (let i = 0; i < W.N; i++) {
     if (!st[i]) continue; const j = i * 3;
-    if (pin[i] || W.hold[i]) { prev[j] = pos[j]; prev[j + 1] = pos[j + 1]; prev[j + 2] = pos[j + 2]; vib[i] *= .85; ext[j] = ext[j + 1] = ext[j + 2] = 0; continue; }
+    if (pin[i] || W.hold[i] || W.stay[i]) { prev[j] = pos[j]; prev[j + 1] = pos[j + 1]; prev[j + 2] = pos[j + 2]; vib[i] *= .85; ext[j] = ext[j + 1] = ext[j + 2] = 0; continue; }
     const vx = (pos[j] - prev[j]) * DAMP, vy = (pos[j + 1] - prev[j + 1]) * DAMP, vz = (pos[j + 2] - prev[j + 2]) * DAMP;
     const w = gust * (1.4 + .6 * Math.sin(t * 2.3 + pos[j] * 3.1 + pos[j + 1] * 2.2));
     prev[j] = pos[j]; prev[j + 1] = pos[j + 1]; prev[j + 2] = pos[j + 2];
@@ -760,11 +762,13 @@ function physics(dt) {
     const sp = Math.sqrt(vx * vx + vy * vy + vz * vz) * 60;
     vib[i] = Math.max(vib[i] * .9, sp);
   }
+  const gy = W.B ? (W.B.meta.kind === 'cobweb' ? FLOOR + .003 : W.B.meta.kind === 'sheet' ? -.415 : -1e9) : -1e9;
+  if (gy > -1e8) for (let i = 0; i < W.N; i++) { const j = i * 3 + 1; if (st[i] && pos[j] < gy) { pos[j] = gy; prev[j] = gy; prev[j - 1] = lerp(prev[j - 1], pos[j - 1], .5); prev[j + 1] = lerp(prev[j + 1], pos[j + 1], .5); } }
   const A = W.a, Bb = W.b, RL = W.rl, K = W.k, ACT = W.act;
   for (let it = 0; it < ITER; it++) {
     for (let s = 0; s < W.M; s++) {
       if (ACT[s] !== 1) continue; const a = A[s], b = Bb[s]; const ia = a * 3, ib = b * 3;
-      const wa = (pin[a] || W.hold[a]) ? 0 : 1, wb = (pin[b] || W.hold[b]) ? 0 : 1; const ws = wa + wb; if (!ws) continue;
+      const wa = (pin[a] || W.hold[a] || W.stay[a]) ? 0 : 1, wb = (pin[b] || W.hold[b] || W.stay[b]) ? 0 : 1; const ws = wa + wb; if (!ws) continue;
       const dx = pos[ib] - pos[ia], dy = pos[ib + 1] - pos[ia + 1], dz = pos[ib + 2] - pos[ia + 2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; let diff = (d - RL[s]) / d;
       if (diff < 0) diff *= .04; // silk resists stretching, not compression
@@ -1169,15 +1173,15 @@ function applyStep(st) { if (st.op === 'lay') activate(st.s); else if (st.op ===
 function settle(n) { for (let i = 0; i < n; i++) physics(1 / 60); }
 function instantWeb() {
   AI.touches = []; AI.dropAtt = -1; if (spider) { spider.dropping = false; spider.act = null; }
-  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.cur = null; W.growing = -1; settle(150); toRest(true);
+  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.cur = null; W.growing = -1; pruneFloating(); settle(150); toRest(true);
   BUILD.si = BUILD.stages.length - 1; const [t, x] = stageInfo('wait'); setNarr(t, x); renderStagebar(); $('#buildBtn').textContent = 'Watch it build';
 }
 function skipStage() {
   if (!BUILD.on) return; if (BUILD.cur) { if (BUILD.cur.s !== undefined && W.act[BUILD.cur.s] === 2) activate(BUILD.cur.s); BUILD.cur = null; }
   let last = -1; while (BUILD.i < WEB.steps.length) { const st = WEB.steps[BUILD.i]; if (st.op === 'stage' && last >= 0) break; BUILD.i++; if (st.op === 'stage') { setStage(st.id); last = 0; continue; } applyStep(st); if (st.op === 'lay') last = st.s; }
-  W.growing = -1; if (last > 0) { spider.place(np(W.b[last]), spider.fwd); } if (BUILD.i >= WEB.steps.length) finishBuild();
+  W.growing = -1; supportTick(); if (last > 0) { spider.place(np(W.b[last]), spider.fwd); } if (BUILD.i >= WEB.steps.length) finishBuild();
 }
-function finishBuild() { BUILD.on = false; W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
+function finishBuild() { BUILD.on = false; W.stay.fill(0); pruneFloating(); W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
 function toRest(snap) {
   const m = WEB.meta; const rn = m.rest; spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null;
   if (SP.beh.launch) { spider.place(restPoint(), V3(1, 0, 0)); grip(true); return; }
@@ -1204,6 +1208,7 @@ function gripUpdate() {
 const BWALK = .9, BSPIN = .65;
 function nodeP(i) { return W.st[i] ? np(i) : nh(i); }
 function buildTick(dt) {
+  BUILD.sup = (BUILD.sup || 0) - dt; if (BUILD.sup <= 0) { supportTick(); BUILD.sup = .12; }
   let budget = dt * S.speed, guard = 0;
   while (budget > 1e-6 && BUILD.on && guard++ < 3000) {
     if (!BUILD.cur) {
@@ -1211,6 +1216,7 @@ function buildTick(dt) {
       const st = WEB.steps[BUILD.i++];
       if (st.op === 'stage') { setStage(st.id); continue; }
       if (st.op === 'cut') { cutSeg(st.s); continue; }
+      if (st.op === 'lay') supportTick();
       BUILD.cur = prepStep(st);
     }
     budget = runStep(BUILD.cur, budget, dt);
@@ -1523,7 +1529,7 @@ function aiTick(dt) {
   if (AI.dmgT > 0) { AI.dmgT -= dt; if (AI.dmgT <= 0) damageReport(); }
   AI.cool -= dt;
   const busy = AI.kind === 'hunt' || AI.kind === 'defend';
-  if (!busy && AI.cool <= 0 && !(SP.beh.launch && !AI.hold && AI.kind === 'return')) {
+  if (!busy && !AI.held && AI.cool <= 0 && !(SP.beh.launch && !AI.hold && AI.kind === 'return')) {
     AI.still = !spider.moving ? (AI.still || 0) + dt : 0; const quiet = AI.still > .8; const fv = footVib(); const src = vibSource(spider.BL * 2);
     const sensed = quiet && fv.v > thr() && src.node >= 0 && src.v > thr() * 1.1 && (AI.kind !== 'feed' || src.v > thr() * 1.6);
     const launcher = SP.beh.launch && AI.hold && quiet && src.node >= 0 && src.v > thr() * 2 && np(src.node).x > WEB.meta.center.x - .45;
