@@ -25,7 +25,8 @@ The spider is never told where the insect is. Her controller only reads the vibr
 ## Controls
 
 - **Touch / Feed / Tear** (keys 1, 2, 3): tap to pluck a thread, tap to drop an insect there, or drag across threads to cut them.
-- **Hands**: with a camera on an https page, point a finger to jiggle the web, make a fist and then open your hand to drop a fly, and pull two fists apart to tear the web. Uses MediaPipe hand tracking, the same setup as Sentinel Air Strings.
+- **Touch the spider** herself and she defends: the cross orb weaver raises her front legs and flexes the web, then drops on a dragline if you persist; the feather-legged weaver shakes the web, then freezes like debris; the triangle weaver tucks in like a bud; the house spider backs off, then drops and plays dead; the grass spider bolts into her funnel. (Defensive behaviour is drawn from general knowledge of these spider groups rather than the research handoff.)
+- **Hands**: with a camera on an https page, point a finger to jiggle the web (or poke the spider), make a fist and then open your hand to drop a fly, and pull two fists apart to tear the web. Uses MediaPipe hand tracking, the same setup as Sentinel Air Strings.
 - **Views**: Natural, Silk types (each thread coloured by the silk gland it comes from), Vibration (what she feels).
 - **Time**: slow motion for everything, physics included. Space bar toggles it.
 - **Build speed**, **Instant web**, **Skip to next stage**, **Wind**, **Dew**, **Field guide** with sources for each species.
