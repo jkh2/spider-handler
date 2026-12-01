@@ -4,7 +4,9 @@ A field study of how real spiders build their webs, hunt, and repair damage, ren
 
 ![Sentinel Spider Handler: a cross orb weaver wrapping a fly](screenshot.jpg)
 
-**Live:** https://jameskeithharwood.com/spider-handler/
+**[Try the live demo →](https://jameskeithharwood.com/spider-handler/)**
+
+Works in any modern browser on desktop or phone. For hand control, open the live demo on a device with a camera and press **Hands**.
 
 ## The five spiders
 
@@ -32,6 +34,8 @@ The spider is never told where the insect is. Her controller only reads the vibr
 
 Built by James Keith Harwood II with Claude as partner and collaborator. The research handoff on web building, prey capture and repair was compiled with ChatGPT; the field guide in the app lists the studies behind each behaviour, and labels the places where the sources were silent and the app approximates.
 
-Inspired by a "Tension" web demo from a Codevember calendar seen online. Built without seeing its code.
-
 Single-file app: everything is in `index.html`. three.js 0.170 and MediaPipe Tasks Vision 0.10.14 load from jsDelivr.
+
+---
+
+Inspired by [X Post by three.js](https://x.com/threejs/status/2127535639482822958?a=KGg3gy2yLYyCUB-S3TQ&s=20)
