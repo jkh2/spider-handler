@@ -1,0 +1,37 @@
+# Sentinel Spider Handler
+
+A field study of how real spiders build their webs, hunt, and repair damage, rendered live in the browser with three.js. Watch a web go up thread by thread, drop a fly into it, tear it, and watch the spider respond the way the research says her species does.
+
+![Sentinel Spider Handler: a cross orb weaver wrapping a fly](screenshot.jpg)
+
+**Live:** https://jameskeithharwood.com/spider-handler/
+
+## The five spiders
+
+| Spider | Web | What to watch for |
+| --- | --- | --- |
+| Cross orb weaver, *Araneus diadematus* | Vertical orb with sticky glue droplets | Frame and spokes going up together, a temporary spiral out from the hub, the sticky spiral laid inward while the temporary one is eaten. Cut an anchor and the sector sags until she repairs the frame. Cut only capture spiral and she leaves the hole. |
+| Feather-legged orb weaver, *Uloborus diversus* | Horizontal orb of dry, combed cribellate silk | No venom glands, so she wraps everything. When the fly goes quiet she crouches or shakes the web. Destroy a sector and she braces the edges first, then reweaves it "next morning". |
+| Triangle weaver, *Hyptiotes cavatus* | Four-spoke triangle held taut by the spider herself | She hauls the web tight, then releases it like a slingshot. Try slow motion: she stops abruptly, but the silk keeps folding around the fly. |
+| American house spider, *Parasteatoda tepidariorum* | 3D cobweb with gumfoot lines | Release a beetle on the floor. The gumfoot's sticky base catches it, the weak floor attachment peels loose, and tension hoists the beetle into the air. Later she spins a new gumfoot with her signature floor trip. |
+| Grass spider, *Agelenopsis pennsylvanica* | Flat non-sticky sheet with a funnel | Speed, not glue: she dashes out with stops and heading changes, and flies can walk off or take flight before she gets there. |
+
+## How the spider thinks
+
+The spider is never told where the insect is. Her controller only reads the vibration arriving at the threads under her own feet. That signal travels well along spokes and frame and loses strength crossing spiral and sheet. She turns toward the strongest signal, pauses or tugs when it fades, and wind raises the background noise she has to read through. This follows the research recommendation to test behavior with the prey's coordinates hidden from the spider.
+
+## Controls
+
+- **Touch / Feed / Tear** (keys 1, 2, 3): tap to pluck a thread, tap to drop an insect there, or drag across threads to cut them.
+- **Hands**: with a camera on an https page, point a finger to jiggle the web, make a fist and then open your hand to drop a fly, and pull two fists apart to tear the web. Uses MediaPipe hand tracking, the same setup as Sentinel Air Strings.
+- **Views**: Natural, Silk types (each thread coloured by the silk gland it comes from), Vibration (what she feels).
+- **Time**: slow motion for everything, physics included. Space bar toggles it.
+- **Build speed**, **Instant web**, **Skip to next stage**, **Wind**, **Dew**, **Field guide** with sources for each species.
+
+## About
+
+Built by James Keith Harwood II with Claude as partner and collaborator. The research handoff on web building, prey capture and repair was compiled with ChatGPT; the field guide in the app lists the studies behind each behaviour, and labels the places where the sources were silent and the app approximates.
+
+Inspired by a "Tension" web demo from a Codevember calendar seen online. Built without seeing its code.
+
+Single-file app: everything is in `index.html`. three.js 0.170 and MediaPipe Tasks Vision 0.10.14 load from jsDelivr.

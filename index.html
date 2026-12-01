@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Sentinel Spider Handler</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE (Spider Handler): a naturalist's field notebook laid over a macro lens — quiet, precise, unhurried.
+IDEA: the live web is the specimen; every panel is a margin note around it.
+PICTURE: full-bleed three.js scene, backlit silk, dew, a working spider.
+COLOUR and TYPE: moss-dark glass, silk gold accent; Newsreader for names and stages, Manrope for controls.
+LAYOUT: species down the left, instruments on the right, the current stage large at bottom-left.
+*/
+:root{color-scheme:dark;--glass:rgba(12,20,13,.58);--glass2:rgba(20,30,20,.72);--line:rgba(230,240,210,.14);--ink:#eef3e4;--dim:#b7c2aa;--silk:#f3d68e;--silk2:#fff3cf;--hot:#ff8a5c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b120b;color:var(--ink);font:14px/1.45 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:14px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b120b;z-index:50;transition:opacity .8s}
+#loading p{font:italic 22px Newsreader,serif;color:var(--silk);margin:0}
+#loading small{display:block;margin-top:8px;color:var(--dim);font:13px Manrope;text-align:center}
+.top{position:fixed;left:16px;top:14px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;z-index:5}
+.top>*{pointer-events:auto}
+.brand{max-width:360px;padding:12px 16px}
+.brand h1{font:600 26px/1.05 Newsreader,serif;margin:0;letter-spacing:.2px}
+.brand p{margin:4px 0 0;color:var(--dim);font-size:13px}
+.topbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{border:1px solid var(--line);background:var(--glass2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:9px 15px;min-height:40px;font-weight:600;font-size:13px}
+.pill:hover{border-color:rgba(243,214,142,.5)}
+.pill[aria-pressed=true]{background:var(--silk);color:#1d1a0e;border-color:var(--silk)}
+.species{position:fixed;left:16px;top:118px;width:232px;display:flex;flex-direction:column;gap:6px;z-index:4;max-height:calc(100vh - 330px);overflow:auto;padding:6px;scrollbar-width:thin}
+.sp{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:transparent;min-height:52px}
+.sp:hover{background:rgba(255,255,255,.05)}
+.sp[aria-current=true]{background:rgba(243,214,142,.12);border-color:rgba(243,214,142,.45)}
+.sp svg{width:40px;height:40px;stroke:var(--silk2);fill:none;stroke-width:1;opacity:.9}
+.sp b{display:block;font-weight:600;font-size:13.5px}
+.sp i{display:block;font:italic 13px Newsreader,serif;color:var(--dim)}
+.panel{position:fixed;right:16px;top:70px;width:272px;max-height:calc(100vh - 86px);overflow:auto;padding:6px 14px 12px;z-index:4;scrollbar-width:thin}
+.panel section{padding:10px 0;border-bottom:1px solid var(--line)}
+.panel section:last-child{border-bottom:0}
+.panel h3{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--dim)}
+.seg{display:flex;flex-wrap:wrap;gap:5px}
+.seg button,.chips button{flex:1 1 auto;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:9px;padding:7px 9px;min-height:36px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--silk);color:#1d1a0e;border-color:var(--silk)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:4px 0;font-weight:600;font-size:13px}
+.row output{color:var(--silk);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--silk);height:28px}
+.tog{width:46px;height:26px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--dim);transition:.2s}
+.tog[aria-pressed=true]{background:var(--silk)}.tog[aria-pressed=true]::after{left:23px;background:#1d1a0e}
+.btnrow{display:flex;gap:6px}
+.btn{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px;min-height:40px;font-weight:700;font-size:13px}
+.btn.primary{background:var(--silk);color:#1d1a0e;border-color:var(--silk)}
+.btn.ghost{background:transparent;margin-top:6px;width:100%;flex:none}
+.btn:disabled{opacity:.4;cursor:default}
+.legend{display:grid;gap:4px;margin-top:8px;font-size:12px;color:var(--dim)}
+.legend[hidden]{display:none}
+.legend span{display:flex;gap:8px;align-items:center}
+.legend em{width:18px;height:3px;border-radius:2px;flex:none}
+.fps{margin:6px 0 0;color:var(--dim);font-size:12px}
+.narr{position:fixed;left:24px;bottom:22px;max-width:min(620px,calc(100vw - 360px));z-index:3;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.stagebar{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.stagebar span{height:4px;width:28px;border-radius:2px;background:rgba(255,255,255,.22)}
+.stagebar span.done{background:var(--silk)}.stagebar span.on{background:var(--silk2);box-shadow:0 0 10px var(--silk)}
+.narr h2{margin:0;font:500 clamp(34px,5.4vw,64px)/1 Newsreader,serif;letter-spacing:-.5px;text-wrap:balance}
+.narr p{margin:10px 0 0;font-size:15.5px;line-height:1.5;color:#f2f5ea;max-width:560px}
+.narr .meta{font-size:12.5px;color:var(--dim);margin-top:6px}
+.log{position:fixed;right:16px;bottom:16px;width:300px;z-index:4;padding:0;overflow:hidden}
+.log>button{width:100%;text-align:left;background:transparent;border:0;padding:10px 14px;font-weight:700;font-size:13px;display:flex;justify-content:space-between;min-height:40px}
+.log ol{list-style:none;margin:0;padding:0 14px 10px;max-height:190px;overflow:auto;font-size:12.5px;color:var(--dim);display:flex;flex-direction:column-reverse;gap:6px}
+.log li b{color:var(--silk);font-variant-numeric:tabular-nums;font-weight:600;margin-right:6px}
+.log li strong{color:var(--ink);font-weight:600}
+.log.closed ol{display:none}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%) translateY(-10px);padding:9px 16px;border-radius:99px;background:rgba(10,16,10,.85);border:1px solid var(--line);font-weight:600;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.guide{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.5);padding:16px}
+.guide[hidden]{display:none}
+.guide .card{width:min(720px,100%);max-height:min(86vh,900px);overflow:auto;padding:24px 26px;background:rgba(14,22,15,.94)}
+.guide h2{font:600 32px/1.05 Newsreader,serif;margin:0}
+.guide .sci{font:italic 18px Newsreader,serif;color:var(--silk);margin:4px 0 14px}
+.guide h4{margin:18px 0 6px;font-size:13px;color:var(--silk)}
+.guide p,.guide li{color:#dfe6d6;font-size:14.5px;line-height:1.55}
+.guide ul{padding-left:18px;margin:6px 0}
+.guide .x{float:right;margin:-6px -8px 0 0}
+.guide .caveat{font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+.mobonly{display:none}
+.camthumb{position:fixed;left:16px;bottom:16px;width:150px;border-radius:10px;transform:scaleX(-1);opacity:.75;z-index:6;border:1px solid var(--line)}
+@media (max-width:820px){.camthumb{width:96px;bottom:auto;top:130px}}
+@media (max-width:820px){
+ .brand{max-width:none;padding:8px 12px}.brand h1{font-size:19px}.brand p{display:none}
+ .top{left:10px;right:10px;top:10px}
+ .mobonly{display:inline-block}
+ .topbtns{gap:5px}.pill{padding:7px 11px;min-height:36px;font-size:12px}
+ .species{top:112px;left:0;right:0;width:auto;flex-direction:row;overflow-x:auto;max-height:none;padding:4px 10px;scroll-snap-type:x mandatory}
+ .sp{flex:none;scroll-snap-align:start;background:var(--glass2);border-color:var(--line);grid-template-columns:32px auto;min-height:48px;padding:6px 10px}
+ .sp svg{width:32px;height:32px}
+ .panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:62vh;border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .3s}
+ .panel.open{transform:none}
+ .narr{left:14px;right:14px;bottom:62px;max-width:none}
+ .narr h2{font-size:34px}.narr p{font-size:14px}
+ .log{left:10px;right:10px;width:auto;bottom:10px}
+ .log ol{max-height:140px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Interactive 3D spider web. Tap the web to pluck it or release an insect."></canvas>
+<div id="loading"><div><p>Spinning silk…</p><small id="loadMsg">Loading the 3D engine</small></div></div>
+<header class="top">
+ <div class="brand glass"><h1>Sentinel Spider Handler</h1><p>A field study of how spiders build their webs and what they do when something gets caught. Watch a web go up, then tap it.</p></div>
+ <div class="topbtns">
+  <button class="pill" id="handsBtn" aria-pressed="false" title="Control with your hands via the camera">Hands</button>
+  <button class="pill" id="guideBtn">Field guide</button>
+  <button class="pill" id="soundBtn" aria-pressed="false">Sound off</button>
+  <button class="pill mobonly" id="panelBtn" aria-expanded="false">Controls</button>
+ </div>
+</header>
+<nav class="species glass" id="species" aria-label="Species"></nav>
+<aside class="panel glass" id="panel" aria-label="Controls">
+ <section><h3>Tapping the web will…</h3><div class="seg" id="toolSeg"></div><div class="chips" id="preyChips"></div><p class="fps" style="margin-top:8px">Feed drops the insect where you tap. Tear: drag across threads. Keys 1, 2, 3.</p></section>
+ <section>
+  <div class="row"><span>Time</span><output id="slowOut">Real time</output></div>
+  <input type="range" id="slow" min="0.05" max="1" step="0.01" value="1" aria-label="Slow motion">
+ </section>
+ <section>
+  <div class="row"><span>Dew</span><button class="tog" id="dewTog" aria-pressed="true" aria-label="Dew"></button></div>
+  <div class="row"><span>Wind</span><output id="windOut">0.25</output></div>
+  <input type="range" id="wind" min="0" max="1" step="0.01" value="0.25" aria-label="Wind">
+ </section>
+ <section><h3>View</h3><div class="seg" id="viewSeg"></div><div class="legend" id="legend" hidden></div></section>
+ <section><h3>Construction</h3>
+  <div class="btnrow"><button class="btn primary" id="buildBtn">Watch it build</button><button class="btn" id="instantBtn">Instant web</button></div>
+  <div class="row" style="margin-top:8px"><span>Build speed</span><output id="speedOut">10×</output></div>
+  <input type="range" id="speed" min="1" max="60" step="1" value="10" aria-label="Build speed">
+  <button class="btn ghost" id="skipBtn">Skip to next stage</button>
+ </section>
+ <section><h3>Quality</h3><div class="seg" id="qualSeg"></div><p class="fps" id="fps"></p></section>
+</aside>
+<div class="narr"><div class="stagebar" id="stagebar"></div><h2 id="stageTitle">Sentinel Spider Handler</h2><p id="stageText"></p><p class="meta" id="stageMeta"></p></div>
+<div class="log glass" id="logBox"><button id="logHead"><span>Observation log</span><span id="logCount"></span></button><ol id="log"></ol></div>
+<div class="toast" id="toast"></div>
+<div class="guide" id="guide" hidden><div class="card glass" role="dialog" aria-modal="true" aria-labelledby="gTitle"><button class="pill x" id="guideClose">Close</button><div id="guideBody"></div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+{
+
+/* ================= utilities ================= */
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+function mulberry(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let R = mulberry(20261130);
+const rr = (a, b) => a + (b - a) * R();
+const ri = (a, b) => Math.floor(rr(a, b + 1));
+const pick = arr => arr[Math.floor(R() * arr.length)];
+const _v1 = V3(), _v2 = V3(), _v3 = V3(), _m4 = new THREE.Matrix4();
+function gauss() { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function store(k, v) { try { if (v === undefined) return localStorage.getItem('spiderhandler.' + k); localStorage.setItem('spiderhandler.' + k, v); } catch (e) { return null; } }
+
+/* ================= renderer / scene ================= */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.01, 120);
+camera.position.set(0, 0.1, 3.3);
+scene.add(camera);
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 0.35, maxDistance: 6, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1, minPolarAngle: 0.2, maxPolarAngle: 2.5, screenSpacePanning: true, rotateSpeed: 0.6, zoomSpeed: 0.8 });
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+
+/* One light: early morning, sun low and behind the web so the silk lights up. */
+const LIGHT = { sunDir: V3(-0.55, 0.5, -0.85).normalize(), sunCol: new THREE.Color('#ffdcaa'), silk: new THREE.Color(1.0, 0.97, 0.9) };
+const hemi = new THREE.HemisphereLight('#e9f0d4', '#33502a', 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(LIGHT.sunCol, 2.8); sun.position.copy(LIGHT.sunDir).multiplyScalar(10); scene.add(sun);
+const fill = new THREE.DirectionalLight('#cfe3ff', 0.6); fill.position.set(1.5, 1, 3); scene.add(fill);
+scene.fog = new THREE.FogExp2('#a8c38c', 0.06);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.9);
+composer.addPass(bloom);
+const finish = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.9 } },
+  vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig; varying vec2 vUv;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  void main(){ vec2 d=vUv-.5; vec3 c; float ca=dot(d,d)*0.004;
+    c.r=texture2D(tDiffuse,vUv+d*ca).r; c.g=texture2D(tDiffuse,vUv).g; c.b=texture2D(tDiffuse,vUv-d*ca).b;
+    c*=1.-dot(d,d)*uVig; c+=(h(vUv*913.+fract(uTime))-.5)*0.018; gl_FragColor=vec4(c,1.); }`
+});
+composer.addPass(finish);
+composer.addPass(new OutputPass());
+
+let DPR = 1, QUALITY = store('quality') || 'auto';
+function applyQuality() {
+  DPR = QUALITY === 'high' ? Math.min(devicePixelRatio, 2) : QUALITY === 'low' ? 1 : Math.min(devicePixelRatio, 1.5);
+  bloom.enabled = QUALITY !== 'low';
+  resize();
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(DPR); renderer.setSize(w, h, false);
+  composer.setPixelRatio(DPR); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (typeof silkMat !== 'undefined') { silkMat.uniforms.uRes.value.set(w * DPR, h * DPR); silkMat.uniforms.uDpr.value = DPR; }
+  if (typeof dropMat !== 'undefined') dropMat.uniforms.uScale.value = h * DPR / (2 * Math.tan(camera.fov * Math.PI / 360));
+}
+addEventListener('resize', resize);
+
+/* ================= painted textures ================= */
+function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function softBlob(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+/* Out-of-focus backdrop: a panorama of foliage blobs and bokeh, brightest where the sun is. */
+function paintBackdrop(kind) {
+  const W = 2048, H = 1024; const [c, g] = cv(W, H);
+  const ground = kind === 'cobweb';
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  if (ground) { grd.addColorStop(0, '#3a3226'); grd.addColorStop(.45, '#5b5240'); grd.addColorStop(.62, '#30291e'); grd.addColorStop(1, '#14110c'); }
+  else { grd.addColorStop(0, '#eef2d6'); grd.addColorStop(.32, '#b9d197'); grd.addColorStop(.55, '#5f8d4c'); grd.addColorStop(.8, '#2c4a26'); grd.addColorStop(1, '#16281a'); }
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  const sd = LIGHT.sunDir, th = Math.acos(sd.y), ph = Math.atan2(sd.z, -sd.x);
+  let su = ((ph / (2 * Math.PI)) % 1 + 1) % 1, sx = su * W, sy = th / Math.PI * H;
+  const greens = ground ? ['rgba(90,75,55,A)', 'rgba(40,34,26,A)', 'rgba(150,120,80,A)'] : ['rgba(40,78,36,A)', 'rgba(92,140,62,A)', 'rgba(150,190,98,A)', 'rgba(22,44,22,A)', 'rgba(190,210,130,A)'];
+  for (let i = 0; i < 420; i++) { const x = R() * W, y = H * (0.15 + R() * 0.85), r = 30 + R() * 150; softBlob(g, x, y, r, pick(greens), 0.25 + R() * 0.45); }
+  for (let k = -1; k <= 1; k++) { softBlob(g, sx + k * W, sy, 520, 'rgba(255,246,214,A)', ground ? .25 : .95); softBlob(g, sx + k * W, sy, 170, 'rgba(255,255,240,A)', ground ? .3 : 1); }
+  for (let i = 0; i < 260; i++) {
+    const near = R() < 0.6; const x = near ? sx + gauss() * 260 : R() * W, y = near ? sy + gauss() * 160 : H * (0.1 + R() * 0.7), r = 4 + R() * 22;
+    g.globalAlpha = ground ? 0.15 : 0.18 + R() * 0.4; g.fillStyle = R() < .5 ? '#fff9e0' : '#e8ffd0'; g.beginPath(); g.arc(((x % W) + W) % W, y, r, 0, 7); g.fill();
+    g.globalAlpha *= 1.5; g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.stroke();
+  }
+  g.globalAlpha = 1;
+  const t = tex(c); t.mapping = THREE.EquirectangularReflectionMapping; return t;
+}
+const backdrop = new THREE.Mesh(new THREE.SphereGeometry(40, 48, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }));
+scene.add(backdrop);
+
+function leafShape(g, w, h) { const p = new Path2D(); p.moveTo(w / 2, h * .99); p.bezierCurveTo(w * .02, h * .72, w * .06, h * .25, w / 2, h * .015); p.bezierCurveTo(w * .94, h * .25, w * .98, h * .72, w / 2, h * .99); return p; }
+function leafTexture(hue = 0) {
+  const W = 256, H = 512; const [c, g] = cv(W, H); const p = leafShape(g, W, H);
+  g.save(); g.clip(p);
+  const grd = g.createLinearGradient(0, 0, W, H); grd.addColorStop(0, `hsl(${92 + hue},42%,30%)`); grd.addColorStop(.5, `hsl(${98 + hue},48%,44%)`); grd.addColorStop(1, `hsl(${86 + hue},40%,26%)`);
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < .5 ? '255,255,220' : '0,30,0'},${R() * .05})`; g.fillRect(R() * W, R() * H, 2 + R() * 5, 2 + R() * 5); }
+  g.strokeStyle = 'rgba(225,245,170,.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(W / 2, H); g.lineTo(W / 2, 8); g.stroke();
+  g.lineWidth = 1.6; g.strokeStyle = 'rgba(220,240,170,.35)';
+  for (let i = 0; i < 10; i++) { const y = H * .92 - i * 44; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W / 2, y); g.quadraticCurveTo(W / 2 + s * 50, y - 26, W / 2 + s * (105 - i * 6), y - 70); g.stroke(); } }
+  g.restore(); return tex(c);
+}
+function blurLeafTexture() {
+  const W = 256, H = 512; const [c, g] = cv(W, H); const p = leafShape(g, W * .8, H * .8);
+  g.shadowColor = '#fff'; g.shadowBlur = 38; g.shadowOffsetX = 2000; g.translate(-2000 + W * .1, H * .1); g.fillStyle = '#fff'; g.fill(p); return tex(c);
+}
+function barkTexture(base = [92, 72, 50]) {
+  const W = 128, H = 512; const [c, g] = cv(W, H);
+  g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 260; i++) { const x = R() * W, l = 20 + R() * 120; const d = (R() - .5) * 50; g.strokeStyle = `rgba(${base.map(v => clamp(v + d, 0, 255))},.7)`; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(x, R() * H); g.lineTo(x + (R() - .5) * 6, R() * H + l); g.stroke(); }
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,150,80,${R() * .35})`; g.beginPath(); g.ellipse(R() * W, R() * H, 4 + R() * 10, 2 + R() * 6, 0, 0, 7); g.fill(); }
+  const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function groundTexture(kind) {
+  const W = 1024; const [c, g] = cv(W, W);
+  const wood = kind === 'cobweb';
+  g.fillStyle = wood ? '#5d4c37' : '#4a3d2a'; g.fillRect(0, 0, W, W);
+  if (wood) { for (let i = 0; i < 700; i++) { const y = R() * W; g.strokeStyle = `rgba(${R() < .5 ? '30,22,14' : '130,105,75'},${R() * .3})`; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * .3, y + rr(-8, 8), W * .7, y + rr(-8, 8), W, y + rr(-6, 6)); g.stroke(); } for (let i = 0; i < 40; i++) softBlob(g, R() * W, R() * W, 10 + R() * 40, 'rgba(25,18,10,A)', .5); }
+  else { for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(${pick(['90,72,48', '40,32,20', '120,100,70', '70,80,40'])},${.3 + R() * .5})`; g.beginPath(); g.ellipse(R() * W, R() * W, 2 + R() * 9, 1 + R() * 6, R() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 70; i++) { g.save(); g.translate(R() * W, R() * W); g.rotate(R() * 6); g.fillStyle = pick(['#7a5a2a', '#8f6f35', '#5f4a22', '#6f7a3a']); g.globalAlpha = .7; g.beginPath(); g.ellipse(0, 0, 30 + R() * 30, 10 + R() * 10, 0, 0, 7); g.fill(); g.restore(); } }
+  g.globalAlpha = 1; const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const TEX = {}; // filled lazily
+function getTex(k, f) { return TEX[k] || (TEX[k] = f()); }
+
+/* ================= environment builders ================= */
+const envGroup = new THREE.Group(); scene.add(envGroup);
+const midLeaves = new THREE.Group(); scene.add(midLeaves);
+const nearBlur = new THREE.Group(); camera.add(nearBlur);
+function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); } }
+
+function taperTube(points, r0, r1, mat, seg = 64) {
+  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
+  const geo = new THREE.TubeGeometry(curve, seg, 1, 9, false);
+  const pos = geo.attributes.position, uv = geo.attributes.uv; const ring = 10;
+  for (let i = 0; i <= seg; i++) { const c = curve.getPointAt(i / seg); const r = lerp(r0, r1, i / seg) * (1 + 0.12 * Math.sin(i * 0.9)); for (let j = 0; j < ring; j++) { const k = i * ring + j; _v1.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c); pos.setXYZ(k, _v1.x, _v1.y, _v1.z); uv.setXY(k, j / 9, i / seg * curve.getLength() * 2); } }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); m.userData.curve = curve; return m;
+}
+const barkMat = () => new THREE.MeshStandardMaterial({ map: getTex('bark', () => barkTexture()), roughness: .92, metalness: 0, color: '#d9cfc0' });
+function leafMesh(len, hue, bend = 0.25) {
+  const geo = new THREE.PlaneGeometry(len * .5, len, 4, 10); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, -bend * len * ((y / len + .5) ** 2) + Math.abs(x) * .35 * len * .3); }
+  geo.translate(0, len / 2, 0); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ map: getTex('leaf' + hue, () => leafTexture(hue)), alphaTest: .5, side: THREE.DoubleSide, roughness: .55, metalness: 0, transparent: false });
+  const m = new THREE.Mesh(geo, mat); return m;
+}
+function addLeavesAlong(mesh, n, size) {
+  const curve = mesh.userData.curve;
+  for (let i = 0; i < n; i++) {
+    const t = 0.05 + R() * .9, p = curve.getPointAt(t), tg = curve.getTangentAt(t);
+    const lf = leafMesh(size * rr(.6, 1.2), ri(-12, 14)); lf.position.copy(p);
+    const out = V3(rr(-1, 1), rr(-.2, 1), rr(-.6, .3)).cross(tg).normalize();
+    lf.quaternion.setFromUnitVectors(V3(0, 1, 0), out.add(tg.clone().multiplyScalar(rr(-.6, .6))).normalize());
+    lf.rotateY(rr(0, 6.28)); envGroup.add(lf);
+  }
+}
+function buildMidLeaves(kind) {
+  clearGroup(midLeaves); clearGroup(nearBlur);
+  const t = getTex('blurleaf', blurLeafTexture);
+  const cols = kind === 'cobweb' ? ['#3b3226', '#5a4a36', '#2a241a'] : ['#2f5a2a', '#4c7d38', '#6f9c4c', '#24401f', '#8fb060'];
+  for (let i = 0; i < 34; i++) {
+    const z = -rr(1.5, 7), spread = 1.2 + (-z) * 0.55;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), new THREE.MeshBasicMaterial({ map: t, color: pick(cols), transparent: true, depthWrite: false, opacity: rr(.55, .95) }));
+    m.position.set(rr(-spread * 1.6, spread * 1.6), rr(-spread, spread), z); const s = rr(.4, 1.4) * (1 + (-z) * .15); m.scale.set(s, s, 1); m.rotation.z = rr(0, 6.28); midLeaves.add(m);
+  }
+  for (const [x, y, s, r] of [[-1.05, -.62, .9, .6], [1.1, .55, .8, 2.6], [1.0, -.7, .6, -.7]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), new THREE.MeshBasicMaterial({ map: t, color: kind === 'cobweb' ? '#1a160f' : '#16301a', transparent: true, depthWrite: false, opacity: .9, fog: false }));
+    m.position.set(x * 0.9, y * .55, -1.2); m.scale.set(s, s, 1); m.rotation.z = r; m.renderOrder = 10; nearBlur.add(m);
+  }
+}
+/* ================= silk types ================= */
+const T = { FRAME: 0, RADIAL: 1, AUX: 2, STICKY: 3, CRIB: 4, SHEET: 5, ANCHOR: 6, TANGLE: 7, GUM: 8, WRAP: 9, REPAIR: 10, TRAP: 11 };
+const TW = [1.7, 1.3, 1.0, 1.15, 2.1, 0.8, 1.6, 1.05, 1.2, 1.0, 1.45, 1.6];      // on-screen width (px)
+const TT = [.972, .976, .985, .99, .99, .99, .968, .985, .962, 1, .975, .985]; // rest length / laid length (pre-tension)
+const TK = [1, .95, .8, .35, .45, .5, 1, .75, .9, 1, .95, 1];                  // stiffness
+const GLAND = [ // for the "silk types" view
+  { name: 'Dragline: frame, spokes, anchors, scaffold (major ampullate)', col: '#ffc94a', types: [0, 1, 6, 7, 8, 10, 11] },
+  { name: 'Temporary spiral (minor ampullate)', col: '#45dcff', types: [2] },
+  { name: 'Sticky capture silk with aggregate glue', col: '#ff4fa3', types: [3] },
+  { name: 'Cribellate silk: dry combed fibres', col: '#a48bff', types: [4] },
+  { name: 'Sheet and retreat silk (dry)', col: '#ff9a4d', types: [5] },
+  { name: 'Wrapping silk (aciniform)', col: '#8dff72', types: [9] }
+];
+
+class WB {
+  constructor() { this.nodes = []; this.segs = []; this.steps = []; this.meta = { anchors: [] }; }
+  n(p, pin = false) { this.nodes.push({ p: p.clone(), pin }); return this.nodes.length - 1; }
+  s(a, b, type, o = {}) { const L = this.nodes[a].p.distanceTo(this.nodes[b].p); this.segs.push({ a, b, type, len: L, rest: L * (o.t ?? TT[type]), k: o.k ?? TK[type], tag: o.tag || '' }); return this.segs.length - 1; }
+  stage(id) { this.steps.push({ op: 'stage', id }); }
+  lay(s, o = {}) { this.steps.push({ op: 'lay', s, ...o }); }
+  cut(s) { this.steps.push({ op: 'cut', s }); }
+  walk(n) { this.steps.push({ op: 'walk', n }); }
+  walkTo(p) { this.steps.push({ op: 'walkTo', p: p.clone() }); }
+  float(a, b) { this.steps.push({ op: 'float', a, b }); }
+  layGreedy(list, startP) { // lay segments in an order that keeps the spider's walk short
+    const left = new Set(list); let cur = startP.clone();
+    while (left.size) { let best = -1, bd = 1e9; for (const s of left) { const S = this.segs[s]; const d = Math.min(this.nodes[S.a].p.distanceToSquared(cur), this.nodes[S.b].p.distanceToSquared(cur)); if (d < bd) { bd = d; best = s; } } left.delete(best); this.lay(best); const S = this.segs[best]; cur = this.nodes[S.a].p.distanceToSquared(cur) < this.nodes[S.b].p.distanceToSquared(cur) ? this.nodes[S.b].p : this.nodes[S.a].p; }
+  }
+}
+function raySeg(o, d, A, B) { const ex = B.x - A.x, ey = B.y - A.y; const den = d.x * ey - d.y * ex; return ((A.x - o.x) * ey - (A.y - o.y) * ex) / den; }
+function rotX(p, c, a) { const y = p.y - c.y, z = p.z - c.z; p.y = c.y + y * Math.cos(a) - z * Math.sin(a); p.z = c.z + y * Math.sin(a) + z * Math.cos(a); return p; }
+
+/* ================= orb web (Araneus, Uloborus) ================= */
+function genOrb(P) {
+  const B = new WB(); const hub = V3(0, P.hubY, 0); const NR = P.radii; const off = rr(0, 6.283);
+  const ang = [...Array(NR)].map((_, k) => off + k / NR * 2 * Math.PI + rr(-.25, .25) * 2 * Math.PI / NR);
+  const dir = ang.map(a => V3(Math.cos(a), Math.sin(a), 0));
+  let fIdx = []; for (let m = 0; m < P.sides; m++) fIdx.push(Math.round(m * NR / P.sides + rr(-.3, .3) + NR) % NR);
+  fIdx = [...new Set(fIdx)].sort((a, b) => a - b); const MM = fIdx.length;
+  const FV = fIdx.map(k => hub.clone().addScaledVector(dir[k], P.size * (1 - P.asym * Math.sin(ang[k])) * rr(.9, 1.08)));
+  const L = new Array(NR);
+  for (let m = 0; m < MM; m++) { const k1 = fIdx[(m + 1) % MM]; let k = fIdx[m]; do { L[k] = raySeg(hub, dir[k], FV[m], FV[(m + 1) % MM]); k = (k + 1) % NR; } while (k !== k1); }
+  const cross = [...Array(NR)].map(() => []);
+  for (let i = 0; i < P.hubRings; i++) for (let k = 0; k < NR; k++) cross[k].push({ d: P.hubR0 + i * P.hubDr, name: 'h' + i });
+  const hubOut = P.hubR0 + (P.hubRings - 1) * P.hubDr, inner = hubOut + P.free;
+  const NA = Math.round(P.auxTurns * NR), aux = [];
+  for (let j = 0; j <= NA; j++) { const k = j % NR; const d = Math.max(inner, lerp(P.auxS0, P.auxS1, j / NA) * L[k]); cross[k].push({ d, name: 'a' + j }); aux.push({ k, d }); }
+  // capture spiral: turnbacks in the lower sector first, then continuous circuits inward
+  const ds = (P.sS0 - P.sS1) / P.turns; const pts = [];
+  const low = []; { let s0 = -1; for (let k = 0; k < NR; k++) if (Math.sin(ang[k]) < -.3 && Math.sin(ang[(k - 1 + NR) % NR]) >= -.3) s0 = k; if (s0 >= 0) { let k = s0; while (Math.sin(ang[k]) < -.3 && low.length < NR) { low.push(k); k = (k + 1) % NR; } } }
+  let s = P.sS0;
+  for (let p = 0; p < P.turnbacks && low.length > 2; p++) { const seq = p % 2 ? [...low].reverse() : low; seq.forEach((k, i) => pts.push({ k, s: s - ds * .9 * (i / seq.length), brk: i === 0 && p > 0 })); s -= ds * .9; }
+  let k = pts.length ? pts[pts.length - 1].k : 0; const dirn = (P.turnbacks % 2) ? -1 : 1;
+  while (s > P.sS1) { k = (k + dirn + NR) % NR; s -= ds / NR; pts.push({ k, s }); }
+  const sticky = []; pts.forEach((q, j) => { const d = q.s * L[q.k] * (1 + rr(-.006, .006)); if (d > inner + .015) { cross[q.k].push({ d, name: 's' + j }); sticky.push({ k: q.k, j, d, brk: q.brk }); } });
+  // nodes along each spoke
+  const C = B.n(hub); const NK = {}; const rad = [];
+  for (let k = 0; k < NR; k++) {
+    cross[k].push({ d: L[k], name: 'f' }); cross[k].sort((a, b) => a.d - b.d); let prev = C; rad[k] = [];
+    for (const c of cross[k]) { const p = hub.clone().addScaledVector(dir[k], c.d); p.z += rr(-.003, .003); const id = B.n(p); NK[k + ':' + c.name] = id; rad[k].push(B.s(prev, id, T.RADIAL)); prev = id; }
+  }
+  const frame = [];
+  for (let m = 0; m < MM; m++) { const k1 = fIdx[(m + 1) % MM]; let k = fIdx[m], prev = NK[k + ':f']; frame[m] = []; do { k = (k + 1) % NR; const id = NK[k + ':f']; frame[m].push(B.s(prev, id, T.FRAME)); prev = id; } while (k !== k1); }
+  const anch = []; // per frame vertex
+  for (let m = 0; m < MM; m++) {
+    const kk = fIdx[m], d = dir[kk], perp = V3(-d.y, d.x, 0); anch[m] = [];
+    const nA = R() < .3 ? 2 : 1;
+    for (let q = 0; q < nA; q++) { const ap = FV[m].clone().addScaledVector(d, rr(.3, .52)).addScaledVector(perp, nA > 1 ? (q ? .2 : -.2) : rr(-.12, .12)); const an = B.n(ap, true); B.meta.anchors.push(an); anch[m].push(B.s(an, NK[kk + ':f'], T.ANCHOR)); }
+  }
+  const hubSeg = []; for (let i = 0; i < P.hubRings; i++) for (let k = 0; k < NR; k++) hubSeg.push(B.s(NK[k + ':h' + i], NK[(k + 1) % NR + ':h' + i], T.RADIAL));
+  const auxSeg = []; for (let j = 0; j < NA; j++) { const a = aux[j], b = aux[j + 1]; auxSeg.push({ s: B.s(NK[a.k + ':a' + j], NK[b.k + ':a' + (j + 1)], T.AUX), k1: a.k, k2: b.k, d1: a.d, d2: b.d }); }
+  const stSeg = []; for (let i = 1; i < sticky.length; i++) { const a = sticky[i - 1], b = sticky[i]; if (b.brk || a.k === b.k) { stSeg.push({ s: -1, k: b.k, d: b.d }); continue; } stSeg.push({ s: B.s(NK[a.k + ':s' + a.j], NK[b.k + ':s' + b.j], P.capture), k: b.k, d: b.d, ka: a.k, da: a.d }); }
+  // provisional hub + exploratory lines (replaced later)
+  const P0 = B.n(hub.clone().add(V3(rr(-.12, .12), rr(.06, .16), rr(-.01, .01))));
+  // ---------- build order ----------
+  let top = 0, topY = -9; for (let m = 0; m < MM; m++) { const y = (FV[m].y + FV[(m + 1) % MM].y) / 2; if (y > topY) { topY = y; top = m; } }
+  const mA = top, mB = (top + 1) % MM; const laid = new Set();
+  const layRad = (k, out = true) => { (out ? rad[k] : [...rad[k]].reverse()).forEach(s => B.lay(s)); laid.add(k); };
+  const layFrame = m => { anch[m].forEach(s => B.lay(s)); frame[m].forEach(s => B.lay(s)); anch[(m + 1) % MM].forEach(s => B.lay(s)); };
+  B.stage(P.firstStage);
+  B.float(B.segs[anch[mA][0]].a, B.segs[anch[mB][0]].a);
+  layFrame(mA);
+  const ex = []; // exploratory threads to the provisional hub
+  const topKs = []; { let k = fIdx[mA]; while (k !== fIdx[mB]) { topKs.push(k); k = (k + 1) % NR; } topKs.push(fIdx[mB]); }
+  const mid = topKs[Math.floor(topKs.length / 2)];
+  ex.push(B.s(NK[mid + ':f'], P0, T.FRAME));
+  const lowM = fIdx.reduce((b, kk, m) => FV[m].y < FV[b].y ? m : b, 0);
+  ex.push(B.s(P0, NK[fIdx[lowM] + ':f'], T.FRAME));
+  for (let q = 0; q < P.explore; q++) ex.push(B.s(P0, NK[pick(fIdx) + ':f'], T.FRAME));
+  ex.forEach(s => B.lay(s)); anch[lowM].forEach(s => B.lay(s));
+  B.stage('framerad');
+  layRad(topKs[Math.max(0, Math.floor(topKs.length / 3))], false); layRad(topKs[Math.min(topKs.length - 1, Math.ceil(topKs.length * 2 / 3))], true); layRad(fIdx[lowM], true);
+  ex.forEach(s => B.cut(s));
+  // frame and spokes overlap: each new frame side is followed by the spokes that end on it
+  const order = []; for (let i = 1; i < MM; i++) { order.push((mA + i) % MM); order.push((mA - i + MM) % MM); }
+  const doneM = new Set([mA]);
+  for (const m of order) { if (doneM.has(m)) continue; doneM.add(m); layFrame(m); let kk = fIdx[m]; const k1 = fIdx[(m + 1) % MM]; const ks = []; do { if (!laid.has(kk)) ks.push(kk); kk = (kk + 1) % NR; } while (kk !== k1); ks.filter((_, i) => i % 2 === 0).forEach(k => layRad(k)); }
+  while (laid.size < NR) { let best = -1, bd = -1; for (let k = 0; k < NR; k++) { if (laid.has(k)) continue; let md = 9; for (const q of laid) { const d = Math.abs(((ang[k] - ang[q]) % 6.283 + 9.42) % 6.283 - 3.14159); md = Math.min(md, 3.14159 - d); } if (md > bd) { bd = md; best = k; } } layRad(best); }
+  B.stage('hub'); hubSeg.forEach(s => B.lay(s));
+  B.stage('aux'); auxSeg.forEach(a => B.lay(a.s));
+  B.stage('capture');
+  const minD = new Array(NR).fill(9), auxLeft = new Set(auxSeg.map((_, i) => i));
+  for (const q of stSeg) {
+    if (q.s >= 0) B.lay(q.s);
+    minD[q.k] = Math.min(minD[q.k], q.d); if (q.ka !== undefined) minD[q.ka] = Math.min(minD[q.ka], q.da);
+    for (const i of [...auxLeft]) { const a = auxSeg[i]; if (minD[a.k1] < a.d1 - .025 && minD[a.k2] < a.d2 - .025) { B.cut(a.s); auxLeft.delete(i); } }
+  }
+  for (const i of auxLeft) B.cut(auxSeg[i].s);
+  B.stage('wait'); B.walk(C);
+  Object.assign(B.meta, { kind: 'orb', hub: C, rest: C, NR, rad, frame, anch, NK, stSeg, auxSeg, hubSeg, dir, L, fIdx, center: hub.clone() });
+  // tilt (Uloborus builds a roughly horizontal orb)
+  if (P.tilt) { for (const nd of B.nodes) rotX(nd.p, hub, P.tilt); for (const sg of B.segs) { sg.len = B.nodes[sg.a].p.distanceTo(B.nodes[sg.b].p); } }
+  B.meta.normal = rotX(V3(0, 0, 1), V3(), P.tilt || 0).normalize();
+  return B;
+}
+
+/* ================= triangle web (Hyptiotes) ================= */
+function genTriangle(P) {
+  const B = new WB(); const Ap = V3(-.42, .02, 0); const NS = 4;
+  const angs = [-28, -9, 9, 28].map(a => (a + rr(-3, 3)) * Math.PI / 180);
+  const dir = angs.map(a => V3(Math.cos(a), Math.sin(a), 0)); const Ls = angs.map(() => rr(1.18, 1.3));
+  const E = dir.map((d, i) => Ap.clone().addScaledVector(d, Ls[i]));
+  const apex = B.n(Ap);
+  const radii = []; for (let j = 0; j < P.threads; j++) radii.push(.26 + j * (Ls[0] - .36) / (P.threads - 1));
+  const auxR = []; for (let j = 0; j < 5; j++) auxR.push(.3 + j * .2);
+  const spoke = [], NK = {};
+  for (let i = 0; i < NS; i++) {
+    const cr = radii.map((r, j) => ({ d: r, name: 'c' + j })).concat(auxR.map((r, j) => ({ d: r + .035, name: 'x' + j }))); cr.push({ d: Ls[i], name: 'e' }); cr.sort((a, b) => a.d - b.d);
+    let prev = apex; spoke[i] = [];
+    for (const c of cr) { if (c.d > Ls[i] + 1e-6) continue; const id = B.n(Ap.clone().addScaledVector(dir[i], c.d)); NK[i + ':' + c.name] = id; spoke[i].push(B.s(prev, id, T.RADIAL)); prev = id; }
+  }
+  const frame = []; for (let i = 0; i < NS - 1; i++) frame.push(B.s(NK[i + ':e'], NK[(i + 1) + ':e'], T.FRAME));
+  const aBot = B.n(E[0].clone().add(V3(.12, -.42, 0)), true), aTop = B.n(E[3].clone().add(V3(.1, .42, 0)), true);
+  const fa = [B.s(aBot, NK['0:e'], T.ANCHOR), B.s(NK['3:e'], aTop, T.ANCHOR)];
+  // trap line → spider (front grip H, rear grip H2) → anchor line → twig
+  const H = B.n(Ap.clone().add(V3(-.34, 0, 0))), H2 = B.n(Ap.clone().add(V3(-.42, 0, 0))), tw = B.n(Ap.clone().add(V3(-.82, .03, 0)), true);
+  const trap = B.s(apex, H, T.TRAP), anchorLine = B.s(H2, tw, T.TRAP);
+  const capt = []; for (let j = P.threads - 1; j >= 0; j--) { const row = []; for (let i = 0; i < NS - 1; i++) { const a = NK[i + ':c' + j], b = NK[(i + 1) + ':c' + j]; if (a !== undefined && b !== undefined) row.push(B.s(a, b, T.CRIB)); } if (j % 2) row.reverse(); capt.push(row); }
+  const auxS = []; for (let j = 0; j < auxR.length; j++) for (let i = 0; i < NS - 1; i++) { const a = NK[i + ':x' + j], b = NK[(i + 1) + ':x' + j]; if (a !== undefined && b !== undefined) auxS.push({ s: B.s(a, b, T.AUX), r: auxR[j] }); }
+  B.stage('spokes2'); B.lay(anchorLine); B.lay(B.s(H, H2, T.TRAP, { t: 1 })); B.lay(trap);
+  spoke[1].forEach(s => B.lay(s)); B.lay(frame[0]); B.lay(fa[0]); spoke[2].forEach(s => B.lay(s));
+  B.stage('frame'); B.lay(frame[1]); B.lay(frame[2]); B.lay(fa[1]);
+  B.stage('spokes4'); spoke[0].forEach(s => B.lay(s)); spoke[3].forEach(s => B.lay(s));
+  B.stage('aux'); auxS.forEach(a => B.lay(a.s));
+  B.stage('capture'); capt.forEach((row, ri) => { row.forEach(s => B.lay(s)); const r = radii[P.threads - 1 - ri]; auxS.forEach(a => { if (!a.cut && a.r > r - .04) { B.cut(a.s); a.cut = 1; } }); });
+  auxS.forEach(a => { if (!a.cut) B.cut(a.s); });
+  B.stage('wait'); B.walk(H);
+  B.meta = { kind: 'triangle', anchors: [aBot, aTop, tw], apex, H, H2, tw, trap, anchorLine, rest: H, normal: V3(0, 0, 1), spoke, frame, fa, capt, center: Ap.clone().add(V3(.5, 0, 0)) };
+  return B;
+}
+
+/* ================= cobweb (Parasteatoda) ================= */
+const FLOOR = -0.95, SHELF = 0.95, WALL = -0.68;
+function genCobweb(P) {
+  const B = new WB(); const anchors = [];
+  for (let i = 0; i < 16; i++) anchors.push(B.n(V3(rr(-.85, .85), SHELF, rr(-.62, .3)), true));
+  for (let i = 0; i < 7; i++) anchors.push(B.n(V3(rr(-.8, .8), rr(.35, .9), WALL), true));
+  const RC = V3(.28, .84, -.5); const ret = [];
+  for (let i = 0; i < 18; i++) ret.push(B.n(RC.clone().add(V3(gauss() * .06, -Math.abs(gauss()) * .05, gauss() * .05))));
+  const tn = []; for (let i = 0; i < P.tangle; i++) { const y = .18 + .7 * Math.sqrt(R()); tn.push(B.n(V3(rr(-.72, .72) * (.6 + .4 * y), y, rr(-.6, .22)))); }
+  const pairs = new Set(); const addP = (a, b, type) => { const k = a < b ? a + '_' + b : b + '_' + a; if (pairs.has(k) || a === b) return -1; pairs.add(k); return B.s(a, b, type); };
+  const nearest = (i, list, n) => list.filter(j => j !== i).map(j => [j, B.nodes[i].p.distanceToSquared(B.nodes[j].p)]).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]);
+  const scaff = [], tang = [], retS = [];
+  for (const i of ret) for (const j of nearest(i, ret, 3)) { const s = addP(i, j, T.SHEET); if (s >= 0) retS.push(s); }
+  for (const i of ret.slice(0, 6)) { const s = addP(i, nearest(i, anchors, 1)[0], T.ANCHOR); if (s >= 0) scaff.push(s); }
+  for (const i of tn) {
+    for (const j of nearest(i, tn, ri(2, 3))) { const s = addP(i, j, T.TANGLE); if (s >= 0) tang.push(s); }
+    if (R() < .4 || B.nodes[i].p.y > .7) { const s = addP(i, nearest(i, anchors, 1)[0], T.ANCHOR); if (s >= 0) scaff.push(s); }
+  }
+  for (const i of nearest(ret[0], tn, 4)) { const s = addP(ret[0], i, T.TANGLE); if (s >= 0) tang.push(s); }
+  const low = [...tn].sort((a, b) => B.nodes[a].p.y - B.nodes[b].p.y).slice(0, P.gumfoot);
+  const gum = [];
+  for (const top of low) {
+    const tp = B.nodes[top].p; const fp = V3(tp.x + rr(-.06, .06), FLOOR, tp.z + rr(-.06, .06)); const N = 7; let prev = top; const segs = [], nodes = [];
+    for (let i = 1; i <= N; i++) { const p = tp.clone().lerp(fp, i / N); const id = B.n(p, i === N); nodes.push(id); segs.push(B.s(prev, id, i >= N - 1 ? T.STICKY : T.GUM)); prev = id; }
+    const dbl = []; for (let i = segs.length - 1; i >= 0; i--) { const S = B.segs[segs[i]]; dbl.push(B.s(S.b, S.a, S.type)); }
+    gum.push({ top, foot: nodes[N - 1], nodes, segs, dbl, touch: fp.clone().add(V3(rr(-1, 1), 0, rr(-1, 1)).normalize().multiplyScalar(P.BL)) });
+  }
+  B.stage('scaffold'); B.layGreedy(scaff.concat(retS), RC);
+  B.stage('tangle'); B.layGreedy(tang, RC);
+  B.stage('gumfoot');
+  for (const g of gum) { g.segs.forEach((s, i) => B.lay(s, i === g.segs.length - 1 ? { via: g.touch, from: B.segs[s].a } : { from: B.segs[s].a })); g.dbl.forEach(s => B.lay(s, { from: B.segs[s].a })); }
+  B.stage('wait'); B.walk(ret[0]);
+  B.meta = { kind: 'cobweb', anchors, rest: ret[0], gum, normal: V3(0, -1, 0), center: V3(0, .2, -.2) };
+  return B;
+}
+
+/* ================= sheet + funnel (Agelenopsis) ================= */
+function genSheet(P) {
+  const B = new WB(); const C = V3(0, -.2, .12), rx = .98, rz = .72, sp = .072;
+  const mouth = V3(0, -.17, -.5), end = V3(.02, -.27, -1.12);
+  const grid = new Map(), sheet = [];
+  for (let ix = -16; ix <= 16; ix++) for (let iz = -12; iz <= 12; iz++) {
+    const x = ix * sp + rr(-.022, .022), z = iz * sp + rr(-.022, .022); const r = Math.hypot(x / rx, z / rz); if (r > 1) continue;
+    const p = V3(C.x + x, C.y - .055 * (1 - r * r) + .02 * Math.sin(x * 5), C.z + z);
+    if (p.distanceTo(mouth) < .13) continue;
+    const id = B.n(p, r > .93); grid.set(ix + ',' + iz, id); sheet.push(id);
+  }
+  const sheetS = [], swath = [];
+  for (const [k, id] of grid) { const [ix, iz] = k.split(',').map(Number); for (const [dx, dz, pr] of [[1, 0, .86], [0, 1, .86], [1, 1, .33], [1, -1, .33]]) { const o = grid.get((ix + dx) + ',' + (iz + dz)); if (o !== undefined && R() < pr) sheetS.push(B.s(id, o, T.SHEET)); } }
+  for (let i = 0; i < 90; i++) { const a = pick(sheet), pa = B.nodes[a].p; const c = sheet.filter(j => { const d = B.nodes[j].p.distanceTo(pa); return d > .12 && d < .28; }); if (c.length) swath.push(B.s(a, pick(c), T.SHEET)); }
+  const axis = end.clone().sub(mouth); const ring = [];
+  const up = V3(0, 1, 0), side = axis.clone().cross(up).normalize(), up2 = side.clone().cross(axis).normalize();
+  const funS = [];
+  for (let i = 0; i < 7; i++) { ring[i] = []; const t = i / 6, c = mouth.clone().addScaledVector(axis, t), r = lerp(.15, .045, t);
+    for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283; const p = c.clone().addScaledVector(side, Math.cos(a) * r * 1.25).addScaledVector(up2, Math.sin(a) * r * .8); ring[i].push(B.n(p, i === 6)); }
+    for (let j = 0; j < 10; j++) funS.push(B.s(ring[i][j], ring[i][(j + 1) % 10], T.SHEET));
+    if (i) for (let j = 0; j < 10; j++) { funS.push(B.s(ring[i - 1][j], ring[i][j], T.SHEET)); if (R() < .5) funS.push(B.s(ring[i - 1][j], ring[i][(j + 1) % 10], T.SHEET)); } }
+  const join = []; for (const id of ring[0]) { const p = B.nodes[id].p; const ns = sheet.map(j => [j, B.nodes[j].p.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]).slice(0, 3); ns.forEach(([j]) => join.push(B.s(id, j, T.SHEET))); }
+  const tips = [], over = [];
+  for (let i = 0; i < 26; i++) { const a = rr(0, 6.283); const tip = V3(C.x + Math.cos(a) * rx * rr(.8, 1.05), rr(.25, .75), C.z + Math.sin(a) * rz * rr(.8, 1.05)); const tn = B.n(tip, true); tips.push(tn); const near = sheet.filter(j => B.nodes[j].p.distanceTo(tip) < 1.1); for (let q = 0; q < 2; q++) over.push(B.s(pick(near.length ? near : sheet), tn, T.TANGLE)); }
+  const edge = sheetS.filter(s => B.nodes[B.segs[s].a].pin || B.nodes[B.segs[s].b].pin);
+  const rest = sheetS.filter(s => !edge.includes(s));
+  const sparse = rest.filter(() => R() < .14), dense = rest.filter(s => !sparse.includes(s));
+  B.stage('scaffold'); B.layGreedy(edge, mouth);
+  B.stage('funnel'); B.layGreedy(funS.concat(join), mouth);
+  B.stage('sparse'); B.layGreedy(sparse, mouth);
+  B.stage('sheet');
+  dense.sort((a, b) => { const za = B.nodes[B.segs[a].a].p.z, zb = B.nodes[B.segs[b].a].p.z; const ra = Math.round(za / .14), rb = Math.round(zb / .14); if (ra !== rb) return ra - rb; const xa = B.nodes[B.segs[a].a].p.x, xb = B.nodes[B.segs[b].a].p.x; return ra % 2 ? xb - xa : xa - xb; });
+  dense.concat(swath).forEach(s => B.lay(s));
+  B.stage('overhead'); B.layGreedy(over, C);
+  const restNode = ring[0].reduce((b, id) => B.nodes[id].p.y < B.nodes[b].p.y ? id : b, ring[0][0]);
+  B.stage('wait'); B.walk(restNode);
+  B.meta = { kind: 'sheet', anchors: tips, rest: restNode, normal: V3(0, 1, 0), sheet, ring, mouth, center: C.clone(), tips };
+  return B;
+}
+
+/* ================= species ================= */
+const STAGES = {
+  explore: ['Bridge and first lines', 'She lets a thread drift on the breeze until it snags, then reinforces it. This upper bridge becomes the first frame thread. In filmed builds, several early threads converge at a provisional hub.'],
+  prelim: ['Preliminary web', 'She explores, laying an irregular preliminary web between the supports. Some of these early lines will be replaced.'],
+  framerad: ['Frame and spokes', 'Frame threads and spokes go up together: the two phases overlap. The hub shifts away from its provisional spot as the structure takes shape, and the exploratory lines are cut.'],
+  hub: ['Hub', 'Turns of dry silk around the centre lock the spokes together.'],
+  aux: ['Temporary spiral', 'A widely spaced, non-sticky spiral laid from the hub outward. It steadies the spokes and gives her something to walk on.'],
+  capture: ['Capture spiral', 'Now she reverses and works inward, attaching sticky spiral to each spoke and removing the temporary spiral as she goes. Her route changes from trips along spokes to circuits around the hub.'],
+  capture_crib: ['Cribellate capture spiral', 'No glue. Her capture thread is a mat of very fine dry fibres, combed out with a row of bristles on her hind legs. It snags insects the way hook-and-loop fastener does.'],
+  wait_orb: ['Waiting at the hub', 'Head-down at the hub with her feet on the spokes, feeling for vibration. Drop in a fly, or touch the web.'],
+  wait_ulo: ['Hanging under the hub', 'She hangs beneath her nearly horizontal orb, feet on the spokes. Drop in a fly, or touch the web.'],
+  spokes2: ['First two spokes', 'In the one directly observed build, two spokes came first. That is a recorded route with a sample size of one.'],
+  frame: ['Frame', 'A frame thread joins the spoke tips and is anchored to the twig.'],
+  spokes4: ['Last two spokes', 'Four spokes now fan out in a triangle from the apex.'],
+  capture_tri: ['Capture threads', 'Dry, combed cribellate threads are strung across the four spokes, and the temporary spiral comes out.'],
+  wait_tri: ['Spring-loaded', 'She sits in the line itself, holding the trap line to the web in front and the anchor line behind, with a loop of slack between her legs. Hauling backward pulls the whole web tight.'],
+  scaffold_cob: ['Scaffold under cover', 'Strong attachment lines to the shelf and wall above. The upper scaffold is anchored firmly; that matters later.'],
+  tangle: ['Tangle', 'A three-dimensional maze of dry threads. Flying insects can blunder in here: the web\'s second way of catching prey.'],
+  gumfoot: ['Gumfoot lines', 'Her signature move: from the scaffold she drops to the floor on a dragline, walks about one body length, anchors it, then turns and climbs back up, doubling the line. The sticky part sits near the floor.'],
+  wait_cob: ['Waiting upside down', 'She hangs in the tangle near her retreat. Release a beetle on the floor, or drop a fly into the tangle.'],
+  scaffold_sh: ['Anchor lines', 'Lines out to the grass stems that will hold the sheet\'s edge.'],
+  funnel: ['Funnel retreat', 'A sheltered tube leading back into cover. This is where she waits.'],
+  sparse: ['Already a working trap', 'In a lab study, grass spiders caught prey within an hour of starting, when the web was still a few barely visible threads.'],
+  sheet: ['The sheet', 'A flat, non-sticky sheet. It doesn\'t hold prey; it slows them down and tells her where they are. She keeps adding silk over time.'],
+  overhead: ['Knockdown strands', 'Strands above the sheet can knock flying insects down onto it.'],
+  wait_sh: ['Waiting in the funnel', 'At the funnel mouth, feet on the sheet. Drop a fly or a beetle onto the sheet.']
+};
+
+const SPECIES = {
+  araneus: {
+    name: 'Cross orb weaver', sci: 'Araneus diadematus', fam: 'Araneidae', icon: 'orb', env: 'orb', gen: genOrb,
+    P: { radii: 28, sides: 6, size: 1.06, asym: .2, hubY: .16, hubRings: 4, hubR0: .028, hubDr: .016, free: .06, auxS0: .2, auxS1: .88, auxTurns: 6, sS0: .94, sS1: .2, turns: 30, turnbacks: 4, capture: T.STICKY, explore: 1, firstStage: 'explore' },
+    stageMap: { capture: 'capture', wait: 'wait_orb' }, glue: true,
+    body: { BL: .19, ceph: [.36, .31, .18], cephCol: '#6a4a2b', abd: [.62, .56, .5], pat: 'cross', legs: [1.25, 1.12, .86, 1.06], legCol: '#9c7649', band: '#3a2614', rough: .55, sheen: '#e0c090' },
+    rest: { pose: 'hub', face: V3(0, -1, 0) }, upMode: 'normal',
+    beh: { detect: .45, probe: 'tug', speed: .85, windSlow: .45, attack: ['wrap', 'bite', 'wait', 'cut', 'carry', 'feed'], small: ['bite', 'feedHere'], moth: ['bite', 'wait', 'wrap', 'cut', 'carry', 'feed'], wrapT: 3.2, venom: true },
+    prey: ['fly', 'fruitfly', 'moth'], cam: [0, .02, 2.85], target: [0, .05, 0]
+  },
+  uloborus: {
+    name: 'Feather-legged orb weaver', sci: 'Uloborus diversus', fam: 'Uloboridae', icon: 'flat', env: 'orb', gen: genOrb,
+    P: { radii: 22, sides: 6, size: .92, asym: .08, hubY: 0, hubRings: 5, hubR0: .022, hubDr: .014, free: .05, auxS0: .2, auxS1: .86, auxTurns: 5, sS0: .93, sS1: .22, turns: 22, turnbacks: 0, capture: T.CRIB, explore: 3, tilt: -1.3, firstStage: 'prelim' },
+    stageMap: { capture: 'capture_crib', wait: 'wait_ulo' }, glue: false,
+    body: { BL: .14, ceph: [.36, .3, .15], cephCol: '#a58d6c', abd: [.66, .42, .44], pat: 'uloborus', legs: [1.6, 1.0, .78, 1.0], legCol: '#b89c74', band: '#5b4127', rough: .7, sheen: '#efe2c0', feather: true },
+    rest: { pose: 'stretch', face: null }, upMode: 'under',
+    beh: { detect: .6, probe: 'shake', speed: .6, windSlow: .3, attack: ['wrapLong', 'cut', 'carry', 'feed'], small: ['wrap', 'feedHere'], moth: ['wrapLong', 'cut', 'carry', 'feed'], wrapT: 5.5, venom: false },
+    prey: ['fly', 'fruitfly', 'moth'], cam: [0, 1.25, 2.55], target: [0, -.05, 0]
+  },
+  hyptiotes: {
+    name: 'Triangle weaver', sci: 'Hyptiotes cavatus', fam: 'Uloboridae', icon: 'tri', env: 'tri', gen: genTriangle,
+    P: { threads: 13 }, stageMap: { capture: 'capture_tri', wait: 'wait_tri' }, glue: false,
+    body: { BL: .115, ceph: [.36, .34, .2], cephCol: '#6e563f', abd: [.6, .62, .58], pat: 'hyptiotes', legs: [1.0, .78, .6, .72], legCol: '#78614a', band: '#3f2f20', rough: .85, sheen: '#cdb08a' },
+    rest: { pose: 'hold', face: V3(1, 0, 0) }, upMode: 'normal',
+    beh: { detect: .25, probe: 'none', speed: .55, windSlow: .2, attack: ['wrapLong', 'cut', 'carry', 'feed'], small: ['wrap', 'feedHere'], moth: ['wrapLong', 'cut', 'carry', 'feed'], wrapT: 5, venom: false, launch: true },
+    prey: ['fly', 'fruitfly', 'moth'], cam: [-.1, .1, 3.3], target: [-.24, 0, 0]
+  },
+  parasteatoda: {
+    name: 'American house spider', sci: 'Parasteatoda tepidariorum', fam: 'Theridiidae', icon: 'cob', env: 'cobweb', gen: genCobweb,
+    P: { tangle: 62, gumfoot: 14 }, stageMap: { scaffold: 'scaffold_cob', wait: 'wait_cob' }, glue: true,
+    body: { BL: .13, ceph: [.3, .27, .16], cephCol: '#77552f', abd: [.6, .62, .68], pat: 'house', legs: [1.45, 1.12, .9, 1.22], legCol: '#c8a468', band: '#5a3816', rough: .4, sheen: '#e8c890', clear: .4 },
+    rest: { pose: 'normal', face: null }, upMode: 'down',
+    beh: { detect: .5, probe: 'tug', speed: .7, windSlow: .1, attack: ['comb', 'bite', 'wait', 'comb', 'cut', 'haul', 'feed'], small: ['comb', 'bite', 'cut', 'haul', 'feed'], moth: ['comb', 'bite', 'wait', 'cut', 'haul', 'feed'], wrapT: 3, venom: true },
+    prey: ['beetle', 'fly', 'moth'], cam: [.15, .05, 3.0], target: [0, .05, -.2]
+  },
+  agelenopsis: {
+    name: 'Grass spider', sci: 'Agelenopsis pennsylvanica', fam: 'Agelenidae', icon: 'sheet', env: 'sheet', gen: genSheet,
+    P: {}, stageMap: { scaffold: 'scaffold_sh', wait: 'wait_sh' }, glue: false,
+    body: { BL: .19, ceph: [.42, .32, .18], cephCol: '#a07f55', abd: [.56, .38, .32], pat: 'grass', legs: [1.6, 1.5, 1.35, 1.8], legCol: '#ad8b5e', band: '#6b4b2c', rough: .6, sheen: '#e8d0a0', spinnerets: true },
+    rest: { pose: 'normal', face: V3(0, 0, 1) }, upMode: 'up',
+    beh: { detect: .15, probe: 'none', speed: 3.2, windSlow: .1, attack: ['bite', 'wait', 'drag', 'feed'], small: ['bite', 'drag', 'feed'], moth: ['bite', 'wait', 'drag', 'feed'], wrapT: 0, venom: true, dash: true },
+    prey: ['fly', 'beetle', 'moth'], cam: [0, 1.15, 2.25], target: [0, -.25, .0]
+  }
+};
+const ICONS = {
+  orb: '<svg viewBox="0 0 40 40"><circle cx="20" cy="21" r="15"/><circle cx="20" cy="21" r="10"/><circle cx="20" cy="21" r="5"/><path d="M20 4v34M3 21h34M8 9l24 24M32 9 8 33"/></svg>',
+  flat: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="22" rx="17" ry="7"/><ellipse cx="20" cy="22" rx="11" ry="4.5"/><ellipse cx="20" cy="22" rx="5" ry="2"/><path d="M3 22h34M20 15v14M8 17l24 10M32 17 8 27"/></svg>',
+  tri: '<svg viewBox="0 0 40 40"><path d="M4 20h9M13 20l23-14M13 20l23-5M13 20l23 5M13 20l23 14M36 4v32M20 16v8M26 12.5v15M31 9.5v21"/></svg>',
+  cob: '<svg viewBox="0 0 40 40"><path d="M3 4h34M8 4l6 10 8-6 6 9 6-7M14 14l8 5 6-2M22 19l-2 8M28 17l3 9M14 14l-3 12M11 26v10M20 27v9M31 26v10M3 36h34"/></svg>',
+  sheet: '<svg viewBox="0 0 40 40"><path d="M3 26q17-8 34 0M5 29q15-5 30 0M3 26l2 3M37 26l-2 3M10 25l4 6M18 23l1 7M26 23l-1 7M17 23q3-10 6 0M8 10l4 15M32 8l-4 16"/></svg>'
+};
+
+/* ================= scenes ================= */
+function grassBlade(h, w, col) {
+  const g = new THREE.PlaneGeometry(w, h, 1, 7); const p = g.attributes.position; const bend = rr(.1, .35) * h;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / h + .5; p.setX(i, p.getX(i) * (1 - y * .92)); p.setZ(i, bend * y * y); p.setY(i, y * h); }
+  g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .6 }));
+}
+function buildEnv(sp, B) {
+  clearGroup(envGroup); const kind = sp.env;
+  backdrop.material.map = paintBackdrop(kind); backdrop.material.needsUpdate = true;
+  buildMidLeaves(kind);
+  scene.fog.color.set(kind === 'cobweb' ? '#3a3226' : '#a8c38c'); scene.fog.density = kind === 'cobweb' ? .1 : .06;
+  hemi.color.set(kind === 'cobweb' ? '#e0d2b8' : '#e9f0d4'); hemi.groundColor.set(kind === 'cobweb' ? '#3a2c1c' : '#33502a');
+  sun.intensity = kind === 'cobweb' ? 1.6 : 2.8;
+  const bark = barkMat();
+  if (kind === 'orb') {
+    const cen = B.meta.center; const nrm = B.meta.normal;
+    const an = B.meta.anchors.map(i => B.nodes[i].p.clone());
+    const angOf = p => Math.atan2(p.y - cen.y, p.x - cen.x); an.sort((a, b) => angOf(a) - angOf(b));
+    // split anchors into 2-3 runs of neighbouring angle; each run becomes one branch
+    const runs = []; let cur = [an[0]]; for (let i = 1; i < an.length; i++) { if (angOf(an[i]) - angOf(an[i - 1]) > 1.0 || cur.length >= 3) { runs.push(cur); cur = []; } cur.push(an[i]); } runs.push(cur);
+    for (const run of runs) {
+      const pts = run.map(p => p.clone()); const out = pts.length > 1 ? pts[pts.length - 1].clone().sub(pts[0]).normalize() : V3(-(pts[0].y - cen.y), pts[0].x - cen.x, 0).normalize();
+      const radial = pts[0].clone().sub(cen).normalize();
+      pts.unshift(pts[0].clone().addScaledVector(out, -1.4).addScaledVector(radial, .5).addScaledVector(nrm, rr(-.2, .2)));
+      pts.push(pts[pts.length - 1].clone().addScaledVector(out, 1.4).addScaledVector(radial, .4).addScaledVector(nrm, rr(-.2, .2)));
+      const m = taperTube(pts, rr(.03, .042), rr(.012, .02), bark); envGroup.add(m); addLeavesAlong(m, ri(3, 6), rr(.26, .4));
+    }
+  } else if (kind === 'tri') {
+    const m = B.meta; const p = i => B.nodes[i].p.clone();
+    const tw = taperTube([p(m.anchors[0]).add(V3(.15, -1.2, -.05)), p(m.anchors[0]), p(m.anchors[1]), p(m.anchors[1]).add(V3(-.1, 1.2, .05))], .03, .018, bark); envGroup.add(tw);
+    const tw2 = taperTube([p(m.tw).add(V3(-.2, -1.4, .02)), p(m.tw).add(V3(-.02, -.3, 0)), p(m.tw), p(m.tw).add(V3(.15, 1.3, -.1))], .028, .012, bark); envGroup.add(tw2);
+    for (const t of [tw, tw2]) { const c = t.userData.curve; for (let i = 0; i < 9; i++) { const q = c.getPointAt(R()); const s = taperTube([q, q.clone().add(V3(rr(-.25, .25), rr(-.1, .3), rr(-.15, .15)))], .006, .002, bark, 8); envGroup.add(s); } addLeavesAlong(t, 2, .25); }
+  } else if (kind === 'cobweb') {
+    const wood = new THREE.MeshStandardMaterial({ map: getTex('wood', () => groundTexture('cobweb')), roughness: .85, color: '#b8a58a' });
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.2, .1, 1.6), wood); shelf.position.set(0, SHELF + .05, -.1); envGroup.add(shelf);
+    const wallT = getTex('plaster', () => { const [c, g] = cv(512, 512); g.fillStyle = '#8a7d68'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 260; i++) softBlob(g, R() * 512, R() * 512, 20 + R() * 90, pick(['rgba(60,50,38,A)', 'rgba(150,138,115,A)', 'rgba(40,34,26,A)']), .05 + R() * .1); for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${R() < .5 ? '30,25,18' : '190,180,160'},${R() * .15})`; g.fillRect(R() * 512, R() * 512, 2, 2); } g.strokeStyle = 'rgba(40,32,24,.35)'; g.lineWidth = 1; for (let i = 0; i < 5; i++) { g.beginPath(); let x = R() * 512, y = R() * 512; g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rr(-30, 30); y += rr(5, 40); g.lineTo(x, y); } g.stroke(); } const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 1); return t; });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshStandardMaterial({ map: wallT, color: '#c8bca8', roughness: .95 })); wall.position.set(0, 0, WALL - .005); envGroup.add(wall);
+    const floorT = getTex('floor', () => { const t = groundTexture('cobweb').clone(); t.needsUpdate = true; return t; });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: floorT, roughness: .9, color: '#9a8a70' })); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR; floor.position.z = .6; envGroup.add(floor);
+    for (let i = 0; i < 14; i++) { const d = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(.008, .025)), new THREE.MeshStandardMaterial({ color: pick(['#4a3b2a', '#6a5a44', '#2e2519']), roughness: .9 })); d.position.set(rr(-1, 1), FLOOR + .006, rr(-.5, .8)); envGroup.add(d); }
+  } else if (kind === 'sheet') {
+    const gt = getTex('ground', () => groundTexture('sheet'));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshStandardMaterial({ map: gt, roughness: .95, color: '#a59a80' })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.42; envGroup.add(ground);
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 3), new THREE.MeshStandardMaterial({ color: '#5d574c', roughness: .95, flatShading: false }));
+    const rp = rock.geometry.attributes.position; for (let i = 0; i < rp.count; i++) { _v1.fromBufferAttribute(rp, i); _v1.multiplyScalar(1 + .12 * Math.sin(_v1.x * 9) * Math.cos(_v1.z * 7)); rp.setXYZ(i, _v1.x, _v1.y * .6, _v1.z); } rock.geometry.computeVertexNormals();
+    rock.position.set(.15, -.4, -1.45); envGroup.add(rock);
+    const greens = ['#5f8a3a', '#7aa04a', '#4a7030', '#8aa858', '#9a9a50'];
+    for (const tn of B.meta.tips) { const tp = B.nodes[tn].p; const b = grassBlade(tp.y + .45, .022, pick(greens)); b.position.set(tp.x, -.42, tp.z); b.lookAt(V3(0, -.42, 0)); b.rotation.y += Math.PI; envGroup.add(b); }
+    for (let i = 0; i < 150; i++) { const a = rr(0, 6.283), r = rr(.95, 2.4); const b = grassBlade(rr(.3, 1.1), rr(.015, .03), pick(greens)); b.position.set(Math.cos(a) * r * 1.1, -.42, .12 + Math.sin(a) * r * .9); b.rotation.y = rr(0, 6.283); envGroup.add(b); }
+    for (let i = 0; i < 40; i++) { const b = grassBlade(rr(.4, .9), rr(.02, .03), pick(greens)); b.position.set(rr(-.5, .7), -.42, rr(-1.6, -1.0)); b.rotation.y = rr(0, 6.283); envGroup.add(b); }
+  }
+}
+/* ================= web runtime (Verlet + position constraints) ================= */
+const MAXN = 7000, MAXS = 16000;
+const W = {
+  N: 0, M: 0, pos: new Float32Array(MAXN * 3), prev: new Float32Array(MAXN * 3), home: new Float32Array(MAXN * 3), ext: new Float32Array(MAXN * 3),
+  sig: new Float32Array(MAXN), st: new Uint8Array(MAXN), pin: new Uint8Array(MAXN), vib: new Float32Array(MAXN), hold: new Int8Array(MAXN),
+  a: new Int32Array(MAXS), b: new Int32Array(MAXS), rl: new Float32Array(MAXS), k: new Float32Array(MAXS), typ: new Uint8Array(MAXS),
+  act: new Uint8Array(MAXS), // 0 unlaid, 1 live, 2 growing, 3 cut/removed
+  adj: [], glue: [], dew: [], B: null, growing: -1, growFrom: 0, growTip: V3(), time: 0, wind: .25
+};
+function loadWeb(B) {
+  W.B = B; W.N = B.nodes.length; W.M = B.segs.length; W.adj = [...Array(W.N)].map(() => []);
+  B.nodes.forEach((nd, i) => { W.home.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pos.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.prev.set([nd.p.x, nd.p.y, nd.p.z], i * 3); W.pin[i] = nd.pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.sig[i] = 0; W.hold[i] = 0; });
+  W.ext.fill(0);
+  B.segs.forEach((s, i) => { W.a[i] = s.a; W.b[i] = s.b; W.rl[i] = s.rest; W.k[i] = s.k; W.typ[i] = s.type; W.act[i] = 0; W.adj[s.a].push(i); W.adj[s.b].push(i); });
+  W.glue = B.segs.map(s => { if (s.type !== T.STICKY) return null; const n = Math.max(1, Math.round(s.len / .011)); const a = []; for (let i = 0; i < n; i++) a.push((i + .5 + rr(-.2, .2)) / n, rr(.75, 1.25)); return a; });
+  W.dew = B.segs.map(s => { if (s.type === T.ANCHOR || R() > (s.type === T.SHEET ? .12 : .32)) return null; const a = []; const n = R() < .2 ? 2 : 1; for (let i = 0; i < n; i++) a.push(rr(.15, .85), rr(.55, 1.6) * (R() < .08 ? 2.2 : 1)); return a; });
+  W.growing = -1;
+}
+function addNode(p, pin = false) { const i = W.N++; W.home.set([p.x, p.y, p.z], i * 3); W.pos.set([p.x, p.y, p.z], i * 3); W.prev.set([p.x, p.y, p.z], i * 3); W.pin[i] = pin ? 1 : 0; W.st[i] = 0; W.vib[i] = 0; W.adj[i] = []; return i; }
+function addSeg(a, b, type, restFactor) { const i = W.M++; W.a[i] = a; W.b[i] = b; const L = np(a).distanceTo(np(b)); W.rl[i] = L * (restFactor ?? TT[type]); W.k[i] = TK[type]; W.typ[i] = type; W.act[i] = 0; W.adj[a].push(i); W.adj[b].push(i); W.glue[i] = type === T.STICKY ? [.3, 1, .7, 1] : null; W.dew[i] = null; return i; }
+const np = (i, out = V3()) => out.set(W.pos[i * 3], W.pos[i * 3 + 1], W.pos[i * 3 + 2]);
+const nh = (i, out = V3()) => out.set(W.home[i * 3], W.home[i * 3 + 1], W.home[i * 3 + 2]);
+function wake(i) { if (W.st[i]) return; W.st[i] = 1; for (let c = 0; c < 3; c++) { W.pos[i * 3 + c] = W.home[i * 3 + c]; W.prev[i * 3 + c] = W.home[i * 3 + c]; } }
+function liveSegs(i) { let n = 0; for (const s of W.adj[i]) if (W.act[s] === 1 || W.act[s] === 2) n++; return n; }
+function activate(s) { wake(W.a[s]); wake(W.b[s]); W.act[s] = 1; }
+function cutSeg(s) { if (W.act[s] === 3 || W.act[s] === 0) { W.act[s] = 3; return; } W.act[s] = 3; for (const i of [W.a[s], W.b[s]]) if (!W.pin[i] && liveSegs(i) === 0) W.st[i] = 0; }
+/* After a tear, anything no longer connected to an anchor falls away. */
+function mainComponent() { const seen = new Uint8Array(W.N), q = []; for (let i = 0; i < W.N; i++) if (W.st[i] && (W.pin[i] || W.hold[i])) { seen[i] = 1; q.push(i); }
+  while (q.length) { const i = q.pop(); for (const s of W.adj[i]) { if (W.act[s] !== 1 && W.act[s] !== 2) continue; const j = W.a[s] === i ? W.b[s] : W.a[s]; if (!seen[j]) { seen[j] = 1; q.push(j); } } } return seen; }
+function pruneFloating() { const seen = mainComponent(); let n = 0; for (let s = 0; s < W.M; s++) if (W.act[s] === 1 && (!seen[W.a[s]] || !seen[W.b[s]])) { cutSeg(s); n++; } return n; }
+function impulse(i, v) { if (W.pin[i] || !W.st[i]) return; W.prev[i * 3] -= v.x; W.prev[i * 3 + 1] -= v.y; W.prev[i * 3 + 2] -= v.z; }
+function force(i, x, y, z) { W.ext[i * 3] += x; W.ext[i * 3 + 1] += y; W.ext[i * 3 + 2] += z; }
+
+const GRAV = 1.4, DAMP = .988;
+let ITER = 10;
+function physics(dt) {
+  const { pos, prev, ext, st, pin, vib } = W; const dt2 = dt * dt; const t = W.time;
+  const wn = W.B ? W.B.meta.normal : V3(0, 0, 1);
+  const gust = W.wind * (0.55 + 0.45 * Math.sin(t * .63) * Math.sin(t * 1.71 + 1.3) + 0.25 * Math.sin(t * 3.1));
+  for (let i = 0; i < W.N; i++) {
+    if (!st[i]) continue; const j = i * 3;
+    if (pin[i] || W.hold[i]) { prev[j] = pos[j]; prev[j + 1] = pos[j + 1]; prev[j + 2] = pos[j + 2]; vib[i] *= .85; ext[j] = ext[j + 1] = ext[j + 2] = 0; continue; }
+    const vx = (pos[j] - prev[j]) * DAMP, vy = (pos[j + 1] - prev[j + 1]) * DAMP, vz = (pos[j + 2] - prev[j + 2]) * DAMP;
+    const w = gust * (1.4 + .6 * Math.sin(t * 2.3 + pos[j] * 3.1 + pos[j + 1] * 2.2));
+    prev[j] = pos[j]; prev[j + 1] = pos[j + 1]; prev[j + 2] = pos[j + 2];
+    pos[j] += vx + (ext[j] + wn.x * w + .25 * w) * dt2;
+    pos[j + 1] += vy + (ext[j + 1] - GRAV + wn.y * w) * dt2;
+    pos[j + 2] += vz + (ext[j + 2] + wn.z * w) * dt2;
+    ext[j] = ext[j + 1] = ext[j + 2] = 0;
+    const sp = Math.sqrt(vx * vx + vy * vy + vz * vz) * 60;
+    vib[i] = Math.max(vib[i] * .9, sp);
+  }
+  const A = W.a, Bb = W.b, RL = W.rl, K = W.k, ACT = W.act;
+  for (let it = 0; it < ITER; it++) {
+    for (let s = 0; s < W.M; s++) {
+      if (ACT[s] !== 1) continue; const a = A[s], b = Bb[s]; const ia = a * 3, ib = b * 3;
+      const wa = (pin[a] || W.hold[a]) ? 0 : 1, wb = (pin[b] || W.hold[b]) ? 0 : 1; const ws = wa + wb; if (!ws) continue;
+      const dx = pos[ib] - pos[ia], dy = pos[ib + 1] - pos[ia + 1], dz = pos[ib + 2] - pos[ia + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; let diff = (d - RL[s]) / d;
+      if (diff < 0) diff *= .04; // silk resists stretching, not compression
+      const c = diff * K[s] / ws;
+      pos[ia] += dx * c * wa; pos[ia + 1] += dy * c * wa; pos[ia + 2] += dz * c * wa;
+      pos[ib] -= dx * c * wb; pos[ib + 1] -= dy * c * wb; pos[ib + 2] -= dz * c * wb;
+    }
+  }
+  propagateSig();
+}
+function segVib(s) { return Math.min(1, Math.max((W.vib[W.a[s]] + W.vib[W.b[s]]) * .5 * .8, (W.sig[W.a[s]] + W.sig[W.b[s]]) * .5)); }
+/* Silk carries vibration along a thread with very little loss (far faster than the solver can show), so the
+   signal a spider feels is propagated separately: well along spokes and frame, worse across spiral and sheet. */
+const SIG_ATT = [.985, .985, .9, .86, .86, .9, .985, .93, .97, .5, .975, .985];
+function emit(i, v) { if (i >= 0 && v > W.sig[i]) W.sig[i] = v; }
+function propagateSig() {
+  const sig = W.sig, A = W.a, B = W.b, ACT = W.act, TY = W.typ;
+  for (let i = 0; i < W.N; i++) { sig[i] = Math.max(sig[i] * .8, W.vib[i] * .3); }
+  for (let pass = 0; pass < 2; pass++) {
+    const fwd = pass === 0;
+    for (let k = 0; k < W.M; k++) { const s = fwd ? k : W.M - 1 - k; if (ACT[s] !== 1) continue; const a = A[s], b = B[s], t = SIG_ATT[TY[s]];
+      const va = sig[a] * t, vb = sig[b] * t; if (va > sig[b]) sig[b] = va; else if (vb > sig[a]) sig[a] = vb; }
+  }
+}
+function nearestNode(p, maxD = 9, filter) { let best = -1, bd = maxD * maxD; for (let i = 0; i < W.N; i++) { if (!W.st[i]) continue; if (filter && !filter(i)) continue; const dx = W.pos[i * 3] - p.x, dy = W.pos[i * 3 + 1] - p.y, dz = W.pos[i * 3 + 2] - p.z; const d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = i; } } return best; }
+function nodesNear(p, r) { const out = []; for (let i = 0; i < W.N; i++) { if (!W.st[i] || !liveSegs(i)) continue; const d = np(i, _v3).distanceTo(p); if (d < r) out.push([i, d]); } return out.sort((a, b) => a[1] - b[1]).map(a => a[0]); }
+
+/* Dijkstra along live threads; sticky threads cost more because spiders avoid walking on them. */
+function webPath(from, to, avoid = true) {
+  if (from < 0 || to < 0) return null; if (from === to) return [to];
+  const N = W.N, dist = new Float32Array(N).fill(1e9), prevN = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const heap = [[0, from]]; dist[from] = 0;
+  const push = (d, i) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (; ;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  while (heap.length) {
+    const [d, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === to) break;
+    for (const s of W.adj[i]) { if (W.act[s] !== 1) continue; const j = W.a[s] === i ? W.b[s] : W.a[s]; if (done[j]) continue; const ty = W.typ[s]; const cost = W.rl[s] * (avoid && (ty === T.STICKY || ty === T.CRIB) ? 3.5 : ty === T.AUX ? 1.3 : 1); const nd = d + cost; if (nd < dist[j]) { dist[j] = nd; prevN[j] = i; push(nd, j); } }
+  }
+  if (prevN[to] < 0) return null; const path = []; for (let i = to; i >= 0; i = prevN[i]) { path.push(i); if (i === from) break; } return path.reverse();
+}
+
+/* ================= silk rendering: screen-space ribbons with hair-like (Kajiya-Kay) highlights ================= */
+const silkGeo = new THREE.InstancedBufferGeometry();
+silkGeo.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), 2));
+silkGeo.setIndex([0, 1, 2, 2, 1, 3]);
+const iA = new THREE.InstancedBufferAttribute(new Float32Array(MAXS * 3 + 6000), 3), iB = new THREE.InstancedBufferAttribute(new Float32Array(MAXS * 3 + 6000), 3), iW = new THREE.InstancedBufferAttribute(new Float32Array(MAXS * 4 + 8000), 4);
+for (const at of [iA, iB, iW]) at.setUsage(THREE.DynamicDrawUsage);
+silkGeo.setAttribute('iA', iA); silkGeo.setAttribute('iB', iB); silkGeo.setAttribute('iW', iW);
+silkGeo.boundingSphere = new THREE.Sphere(V3(), 100);
+const typeCols = []; for (let t = 0; t < 12; t++) { const g = GLAND.find(g => g.types.includes(t)); typeCols.push(new THREE.Color(g ? g.col : '#ffffff')); }
+const natMul = [1, 1, .8, .95, .62, .7, 1, .9, 1, 1.25, 1.05, 1];
+const silkMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uCam: { value: V3() }, uL: { value: LIGHT.sunDir }, uLC: { value: LIGHT.sunCol }, uSilk: { value: LIGHT.silk }, uView: { value: 0 }, uTC: { value: typeCols }, uNat: { value: natMul }, uSpec: { value: 2.1 } },
+  vertexShader: `
+  attribute vec2 corner; attribute vec3 iA; attribute vec3 iB; attribute vec4 iW;
+  uniform vec2 uRes; uniform float uDpr; uniform vec3 uCam, uL, uLC, uSilk; uniform float uView, uSpec; uniform vec3 uTC[12]; uniform float uNat[12];
+  varying float vAcross; varying float vW; varying vec3 vCol; varying float vA;
+  void main(){
+    vec4 ca=projectionMatrix*viewMatrix*vec4(iA,1.), cb=projectionMatrix*viewMatrix*vec4(iB,1.);
+    vec2 sa=ca.xy/max(ca.w,1e-4)*uRes*.5, sb=cb.xy/max(cb.w,1e-4)*uRes*.5; vec2 d=sb-sa; float l=length(d); d= l>1e-4? d/l : vec2(1.,0.);
+    vec2 n=vec2(-d.y,d.x); vec4 c= corner.x<.5? ca:cb;
+    int ty=int(iW.y+.5); float vib=iW.w;
+    float w=iW.x*uDpr*(1.+(uView>1.5? vib*2.5:0.)); float wp=max(w,1.)+1.5;
+    c.xy+=(n*corner.y*wp + d*(corner.x*2.-1.)*wp*.5)/uRes*2.*c.w;
+    gl_Position=c; vAcross=corner.y*wp; vW=w;
+    vec3 P=mix(iA,iB,corner.x); vec3 T=normalize(iB-iA+1e-6); vec3 V=normalize(uCam-P); vec3 L=normalize(uL);
+    vec3 H=normalize(L+V); float th=dot(T,H); float s=sqrt(max(0.,1.-th*th));
+    float spec=pow(s,140.)*uSpec+pow(s,16.)*.35*uSpec;
+    float back=pow(max(0.,dot(-V,L)),3.)*.35;
+    vec3 base=uSilk*(.13+back)*uNat[ty];
+    vec3 col=base+uLC*spec*uNat[ty];
+    if(uView>.5&&uView<1.5){ col=uTC[ty]*(.75+spec*.6+back); }
+    if(uView>1.5){ vec3 heat= vib<.5? mix(vec3(.1,.5,1.),vec3(1.,.85,.2),vib*2.) : mix(vec3(1.,.85,.2),vec3(1.,1.,1.),vib*2.-1.); col=mix(base*.35,heat*2.2,clamp(vib*1.6,0.,1.)); }
+    vCol=col; vA=iW.z;
+  }`,
+  fragmentShader: `varying float vAcross; varying float vW; varying vec3 vCol; varying float vA;
+  void main(){ float a=clamp(max(vW,1.)*.5+.5-abs(vAcross),0.,1.); a*=min(vW,1.)*vA; if(a<.003) discard; gl_FragColor=vec4(vCol,a); }`
+});
+const silkMesh = new THREE.Mesh(silkGeo, silkMat); silkMesh.frustumCulled = false; silkMesh.renderOrder = 2; scene.add(silkMesh);
+let segCount = 0;
+function pushSeg(ax, ay, az, bx, by, bz, w, ty, alpha, vib) {
+  const n = segCount++; if (n >= iA.count) { segCount--; return; }
+  iA.array[n * 3] = ax; iA.array[n * 3 + 1] = ay; iA.array[n * 3 + 2] = az; iB.array[n * 3] = bx; iB.array[n * 3 + 1] = by; iB.array[n * 3 + 2] = bz;
+  iW.array[n * 4] = w; iW.array[n * 4 + 1] = ty; iW.array[n * 4 + 2] = alpha; iW.array[n * 4 + 3] = vib;
+}
+const temp = []; // short-lived threads (float line, wrapping, slack loop)
+function tempLine(a, b, ty = T.WRAP, w = 1, alpha = 1) { temp.push([a.x, a.y, a.z, b.x, b.y, b.z, w, ty, alpha]); }
+
+/* ================= droplets: glue beads and dew ================= */
+const MAXP = 24000;
+const dropGeo = new THREE.BufferGeometry();
+const dPos = new THREE.BufferAttribute(new Float32Array(MAXP * 3), 3), dSize = new THREE.BufferAttribute(new Float32Array(MAXP), 1), dKind = new THREE.BufferAttribute(new Float32Array(MAXP), 1);
+for (const at of [dPos, dSize, dKind]) at.setUsage(THREE.DynamicDrawUsage);
+dropGeo.setAttribute('position', dPos); dropGeo.setAttribute('aSize', dSize); dropGeo.setAttribute('aKind', dKind);
+dropGeo.boundingSphere = new THREE.Sphere(V3(), 100);
+const dropMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uScale: { value: 500 }, uTint: { value: new THREE.Color('#9fbf7a') }, uLC: { value: LIGHT.sunCol }, uLV: { value: V3(0, 0, 1) }, uView: { value: 0 }, uGlue: { value: new THREE.Color('#ff4fa3') } },
+  vertexShader: `attribute float aSize; attribute float aKind; uniform float uScale; varying float vK; varying float vPx;
+    void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; float px=aSize*uScale/max(-mv.z,.05); vPx=px; gl_PointSize=max(px,1.6); vK=aKind; }`,
+  fragmentShader: `uniform vec3 uTint,uLC,uLV,uGlue; uniform float uView; varying float vK; varying float vPx;
+    void main(){ vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float r=dot(p,p); if(r>1.) discard;
+      vec3 n=vec3(p,sqrt(1.-r)); vec3 base=mix(uTint*1.5,uTint*.45,.5+p.y*.5);
+      vec3 h=normalize(normalize(uLV)+vec3(0.,0.,1.)); float sp=pow(max(dot(n,h),0.),70.); float rim=smoothstep(.45,1.,r);
+      float caust=smoothstep(.5,0.,length(p-vec2(-.3,-.35)*1.))*.9;
+      vec3 col=base*(1.-rim*.5)+uLC*(sp*6.+caust*1.2)+uLC*rim*.35;
+      if(vK<.5){ col=mix(vec3(1.,.97,.85),uLC,.3)*(.55+sp*2.2); if(uView>.5&&uView<1.5) col=uGlue*1.6; }
+      float a=smoothstep(1.,.75,r)*(vK<.5?.9:.82)*clamp(vPx/1.6,.35,1.);
+      gl_FragColor=vec4(col,a); }`
+});
+const dropPts = new THREE.Points(dropGeo, dropMat); dropPts.frustumCulled = false; dropPts.renderOrder = 3; scene.add(dropPts);
+let DEW = store('dew') !== '0';
+function updateRender() {
+  segCount = 0; const P = W.pos; const view = silkMat.uniforms.uView.value;
+  for (let s = 0; s < W.M; s++) {
+    const st = W.act[s]; if (st !== 1 && st !== 2) continue; const a = W.a[s], b = W.b[s];
+    if (st === 2) { const f = W.growFrom ? b : a; pushSeg(P[f * 3], P[f * 3 + 1], P[f * 3 + 2], W.growTip.x, W.growTip.y, W.growTip.z, TW[W.typ[s]], W.typ[s], 1, 0); continue; }
+    pushSeg(P[a * 3], P[a * 3 + 1], P[a * 3 + 2], P[b * 3], P[b * 3 + 1], P[b * 3 + 2], TW[W.typ[s]], W.typ[s], W.typ[s] === T.SHEET ? .75 : 1, view > 1.5 ? segVib(s) : 0);
+  }
+  for (const t of temp) pushSeg(t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], 0);
+  temp.length = 0;
+  iA.needsUpdate = iB.needsUpdate = iW.needsUpdate = true; silkGeo.instanceCount = segCount;
+  // droplets
+  let n = 0; const dp = dPos.array, dsz = dSize.array, dk = dKind.array; const low = QUALITY === 'low';
+  const put = (x, y, z, size, kind) => { if (n >= MAXP) return; dp[n * 3] = x; dp[n * 3 + 1] = y; dp[n * 3 + 2] = z; dsz[n] = size; dk[n] = kind; n++; };
+  for (let s = 0; s < W.M; s++) {
+    if (W.act[s] !== 1) continue; const a = W.a[s] * 3, b = W.b[s] * 3;
+    const g = W.glue[s]; if (g) for (let i = 0; i < g.length; i += low ? 4 : 2) { const t = g[i]; put(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t - .0015 * Math.sin(Math.PI * t), P[a + 2] + (P[b + 2] - P[a + 2]) * t, .0042 * g[i + 1], 0); }
+    const d = DEW && W.dew[s]; if (d) for (let i = 0; i < d.length; i += 2) { const t = d[i]; put(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t - .004, P[a + 2] + (P[b + 2] - P[a + 2]) * t, .011 * d[i + 1], 1); }
+  }
+  dropGeo.setDrawRange(0, n); dPos.needsUpdate = dSize.needsUpdate = dKind.needsUpdate = true;
+}
+/* ================= spider ================= */
+const POSES = {
+  normal: [[36, .8], [76, .76], [118, .72], [158, .8]],
+  hub: [[28, .82], [66, .78], [116, .72], [160, .82]],
+  stretch: [[7, .96], [19, .86], [104, .5], [174, .96]],
+  hold: [[6, .55], [22, .5], [124, .45], [172, .62]],
+  crouch: [[44, .6], [82, .56], [116, .54], [150, .6]]
+};
+function abdTexture(pat) {
+  const W2 = 512, H2 = 256; const [c, g] = cv(W2, H2); const dor = W2 * .75, ven = W2 * .25;
+  const mott = (cols, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = pick(cols); g.globalAlpha = a * R(); g.beginPath(); g.ellipse(R() * W2, R() * H2, 2 + R() * 9, 2 + R() * 6, R() * 3, 0, 7); g.fill(); } g.globalAlpha = 1; };
+  if (pat === 'cross') {
+    g.fillStyle = '#7d5a35'; g.fillRect(0, 0, W2, H2); mott(['#4a3018', '#a07848', '#5e4024'], 900, .6);
+    g.fillStyle = '#3d2814'; g.beginPath(); g.moveTo(dor, 10); g.bezierCurveTo(dor + 120, 60, dor + 90, 200, dor, H2 - 6); g.bezierCurveTo(dor - 90, 200, dor - 120, 60, dor, 10); g.globalAlpha = .55; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#f4ecd8'; const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    for (let i = 0; i < 9; i++) dot(dor + rr(-3, 3), 22 + i * 13, rr(3.5, 6)); for (let i = -4; i <= 4; i++) if (i) dot(dor + i * 14, 70 + Math.abs(i) * 2, rr(3, 5.5));
+    for (let i = 0; i < 26; i++) dot(dor + rr(-70, 70), rr(20, 220), rr(1, 3));
+  } else if (pat === 'uloborus') {
+    g.fillStyle = '#cbb894'; g.fillRect(0, 0, W2, H2); mott(['#8a7050', '#e8dcc0', '#a48a64', '#6b553a'], 1100, .55);
+    g.fillStyle = '#5c4630'; for (let i = 0; i < 6; i++) { g.globalAlpha = .5; g.beginPath(); g.ellipse(dor, 40 + i * 34, 40 - i * 5, 6, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
+  } else if (pat === 'hyptiotes') {
+    g.fillStyle = '#6a5440'; g.fillRect(0, 0, W2, H2); mott(['#3c2e20', '#8e7656', '#a89070', '#2e241a'], 1600, .7);
+  } else if (pat === 'house') {
+    g.fillStyle = '#8a6a44'; g.fillRect(0, 0, W2, H2); mott(['#4e3620', '#b8925e', '#2e2014', '#c8aa7a'], 1300, .55);
+    g.strokeStyle = '#2a1a0c'; g.lineWidth = 6; for (let i = 0; i < 5; i++) { g.globalAlpha = .6; g.beginPath(); g.moveTo(dor - 60 + i * 6, 110 + i * 24); g.lineTo(dor, 128 + i * 24); g.lineTo(dor + 60 - i * 6, 110 + i * 24); g.stroke(); }
+    g.globalAlpha = .9; g.fillStyle = '#efe4cc'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(dor + rr(-50, 50), rr(40, 200), rr(2, 5), 0, 7); g.fill(); } g.globalAlpha = 1;
+  } else if (pat === 'grass') {
+    g.fillStyle = '#9a7c56'; g.fillRect(0, 0, W2, H2); mott(['#6a4e30', '#b8996c'], 700, .5);
+    g.fillStyle = '#4a3420'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(dor + s * 18, 0); g.lineTo(dor + s * 40, H2 * .55); g.lineTo(dor + s * 12, H2); g.lineTo(dor + s * 4, H2); g.lineTo(dor + s * 22, H2 * .55); g.lineTo(dor + s * 6, 0); g.fill(); }
+    g.fillStyle = '#d8c094'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(dor - 16, 120 + i * 22); g.lineTo(dor, 128 + i * 22); g.lineTo(dor + 16, 120 + i * 22); g.lineTo(dor, 122 + i * 22); g.fill(); }
+  }
+  return tex(c);
+}
+function cephTexture(col, stripes) { const [c, g] = cv(256, 128); g.fillStyle = col; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,240,200'},${R() * .12})`; g.fillRect(R() * 256, R() * 128, 3, 3); } if (stripes) { g.fillStyle = 'rgba(40,25,10,.75)'; g.fillRect(256 * .75 - 26, 0, 14, 128); g.fillRect(256 * .75 + 12, 0, 14, 128); } return tex(c); }
+function legTexture(col, band) { const [c, g] = cv(8, 128); const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, col); gr.addColorStop(.72, col); gr.addColorStop(.8, band); gr.addColorStop(1, band); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return tex(c); }
+
+const legGeo = new THREE.CylinderGeometry(.72, 1, 1, 7, 1); legGeo.translate(0, .5, 0);
+const ballGeo = new THREE.SphereGeometry(1, 10, 8);
+class Spider {
+  constructor(sp) {
+    this.sp = sp; const b = sp.body, BL = b.BL; this.BL = BL; this.g = new THREE.Group(); scene.add(this.g);
+    const cl = b.ceph[0] * BL, cw = b.ceph[1] * BL, ch = b.ceph[2] * BL, al = b.abd[0] * BL, aw = b.abd[1] * BL, ah = b.abd[2] * BL; this.cl = cl; this.al = al;
+    const phys = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: b.rough, sheen: 1, sheenColor: new THREE.Color(b.sheen), sheenRoughness: .45, clearcoat: b.clear || .12, clearcoatRoughness: .4 }, o));
+    const ceph = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), phys({ map: cephTexture(b.cephCol, sp.body.pat === 'grass') })); ceph.scale.set(cw / 2, ch / 2, cl / 2); ceph.position.y = ch * .15; this.g.add(ceph);
+    const ag = new THREE.SphereGeometry(1, 36, 24); ag.rotateX(Math.PI / 2);
+    const abd = new THREE.Mesh(ag, phys({ map: abdTexture(b.pat) })); abd.scale.set(aw / 2, ah / 2, al / 2); abd.position.set(0, ah * .28, -(cl / 2 + al * .43)); this.g.add(abd); this.abd = abd;
+    if (b.pat === 'hyptiotes' || b.pat === 'uloborus') { for (const s of [-1, 1]) { const hm = new THREE.Mesh(ballGeo, abd.material); hm.scale.set(aw * .18, ah * .2, al * .16); hm.position.set(s * aw * .16, ah * .62, -(cl / 2 + al * .3)); this.g.add(hm); } }
+    const dark = new THREE.MeshPhysicalMaterial({ color: '#0c0a08', roughness: .15, clearcoat: 1 });
+    for (const [x, y, z, r] of [[-.12, .42, .46, .05], [.12, .42, .46, .05], [-.3, .36, .4, .04], [.3, .36, .4, .04], [-.1, .5, .34, .035], [.1, .5, .34, .035], [-.26, .46, .3, .03], [.26, .46, .3, .03]]) { const e = new THREE.Mesh(ballGeo, dark); e.scale.setScalar(r * cw); e.position.set(x * cw, y * ch * 1.2, z * cl * 1.1); this.g.add(e); }
+    const chm = phys({ color: b.cephCol, map: null });
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(ballGeo, chm); c.scale.set(cw * .13, ch * .32, cl * .2); c.position.set(s * cw * .13, -ch * .12, cl * .5); c.rotation.x = .5; this.g.add(c); }
+    this.palps = []; for (const s of [-1, 1]) { const p = new THREE.Mesh(legGeo, chm); p.scale.set(BL * .018, cl * .45, BL * .018); p.position.set(s * cw * .26, -ch * .05, cl * .42); p.rotation.set(1.1, 0, -s * .5); this.g.add(p); this.palps.push(p); }
+    if (b.spinnerets) for (const s of [-1, 1]) { const p = new THREE.Mesh(legGeo, chm); p.scale.set(BL * .016, al * .3, BL * .016); p.position.set(s * aw * .08, ah * .2, -(cl / 2 + al * .9)); p.rotation.set(-1.75, 0, 0); this.g.add(p); }
+    this.spinLocal = V3(0, ah * .15, -(cl / 2 + al * .86)); this.mouthLocal = V3(0, -ch * .2, cl * .62);
+    const lm = phys({ map: legTexture(b.legCol, b.band), clearcoat: b.clear || .1 });
+    const jm = phys({ color: b.band });
+    this.legs = [];
+    for (const s of [-1, 1]) for (let j = 0; j < 4; j++) {
+      const Lt = BL * b.legs[j]; const L = [Lt * .37, Lt * .35, Lt * .3]; const r = BL * .034 * (j === 3 && b.pat === 'house' ? 1.05 : 1);
+      const meshes = L.map((_, q) => { const m = new THREE.Mesh(legGeo, lm); m.userData.r = r * [1, .75, .5][q]; scene.add(m); return m; });
+      const joints = [0, 1].map(q => { const m = new THREE.Mesh(ballGeo, jm); m.scale.setScalar(r * [.95, .7][q]); scene.add(m); return m; });
+      let tuft = null; if (b.feather && j === 0) { tuft = new THREE.Mesh(legGeo, new THREE.MeshStandardMaterial({ color: '#3a2a1a', transparent: true, opacity: .55, roughness: 1 })); tuft.userData.r = r * 2.6; scene.add(tuft); }
+      this.legs.push({ s, j, L, Lt, hip: V3(s * cw * .4, 0, cl * (.26 - j * .17)), cur: V3(), p: V3(), node: -1, step: false, t: 0, from: V3(), to: V3(), toNode: -1, grp: (j + (s > 0 ? 1 : 0)) % 2, meshes, joints, tuft, ov: null });
+    }
+    this.pos = V3(); this.fwd = V3(0, -1, 0); this.up = V3(0, 0, 1); this.vel = 0; this.path = []; this.pi = 0; this.pose = 'normal'; this.poseW = POSES.normal.map(a => a.slice());
+    this.rideNode = -1; this.rideOff = V3(); this.act = null; this.lunge = 0; this.hover = 1; this.holdMode = false; this.lastPos = V3(); this.faceT = null; this.carry = null;
+  }
+  dispose() { scene.remove(this.g); for (const l of this.legs) { l.meshes.concat(l.joints).forEach(m => scene.remove(m)); if (l.tuft) scene.remove(l.tuft); } }
+  upPref() { const m = this.sp.upMode, n = W.B.meta.normal; return m === 'normal' ? n.clone() : m === 'under' ? n.clone().negate() : m === 'down' ? V3(0, -1, 0) : V3(0, 1, 0); }
+  place(p, faceDir) { this.pos.copy(p); this.lastPos.copy(p); this.up.copy(this.upPref()); if (faceDir) this.fwd.copy(faceDir); this.orth(); for (const l of this.legs) { this.idealFoot(l, _v1); l.node = this.snap(_v1, l); if (l.node >= 0) np(l.node, l.p); else l.p.copy(_v1); l.cur.copy(l.p); l.step = false; } }
+  orth() { const f = this.fwd.clone().addScaledVector(this.up, -this.fwd.dot(this.up)); if (f.lengthSq() < 1e-4) f.set(1, 0, 0).addScaledVector(this.up, -this.up.x); this.fwd.copy(f.normalize()); }
+  setPath(nodes) { this.path = nodes || []; this.pi = 0; this.rideNode = -1; }
+  get arrived() { return this.pi >= this.path.length; }
+  advance(dist) { this.pushed = true; while (dist > 1e-6 && this.pi < this.path.length) { const t = np(this.path[this.pi], _v2); const d = t.distanceTo(this.pos); if (d <= dist) { this.pos.copy(t); dist -= d; this.pi++; } else { this.pos.addScaledVector(t.sub(this.pos), dist / d); dist = 0; } } if (this.arrived && this.path.length) this.ride(this.path[this.path.length - 1]); return dist; }
+  moveToward(p, dist) { this.pushed = true; const d = p.distanceTo(this.pos); if (d <= dist) { this.pos.copy(p); return dist - d; } this.pos.lerp(p, dist / d); this.rideNode = -1; return 0; }
+  ride(node) { if (node < 0) return; this.rideNode = node; this.rideOff.copy(this.pos).sub(np(node, _v2)); }
+  face(p) { this.faceT = p ? p.clone() : null; }
+  idealFoot(l, out) {
+    const P = this.poseW[l.j]; const a = P[0] * Math.PI / 180, reach = P[1] * l.Lt * .92; const r = this.up.clone().cross(this.fwd).normalize();
+    out.copy(this.pos).addScaledVector(this.fwd, Math.cos(a) * reach).addScaledVector(r, l.s * Math.sin(a) * reach); return out;
+  }
+  snap(p, l) {
+    if (this.holdMode && l.j <= 1) return W.B.meta.H;
+    const r = l.Lt * .42; let best = -1, bd = r * r;
+    for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.hold[i]) continue; const dx = W.pos[i * 3] - p.x, dy = W.pos[i * 3 + 1] - p.y, dz = W.pos[i * 3 + 2] - p.z; const d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  update(dt, moving) {
+    if (!moving && this.rideNode >= 0 && W.st[this.rideNode]) this.pos.copy(np(this.rideNode, _v2)).add(this.rideOff);
+    const mv = this.pos.clone().sub(this.lastPos); const sp = mv.length() / Math.max(dt, 1e-4); this.vel = lerp(this.vel, sp, .3); this.lastPos.copy(this.pos);
+    // orientation
+    const upT = this.upPref();
+    if (this.sp.upMode === 'down' || this.sp.upMode === 'up') { if (sp > .05) { const d = mv.clone().normalize(); const u = upT.clone().addScaledVector(d, -upT.dot(d)); if (u.lengthSq() > .02) upT.copy(u.normalize()); else upT.set(0, 0, 1); } }
+    this.up.lerp(upT, 1 - Math.exp(-dt * 8)).normalize();
+    let fd = null; if (this.faceT) fd = this.faceT.clone().sub(this.pos); else if (sp > .03) fd = mv.clone(); else if (this.restFace) fd = this.restFace.clone();
+    if (fd && fd.lengthSq() > 1e-8) { fd.addScaledVector(this.up, -fd.dot(this.up)); if (fd.lengthSq() > 1e-8) this.fwd.lerp(fd.normalize(), 1 - Math.exp(-dt * (sp > .03 ? 14 : 6))); }
+    this.orth();
+    // pose blend
+    const target = POSES[this.pose] || POSES.normal; for (let j = 0; j < 4; j++) for (let q = 0; q < 2; q++) this.poseW[j][q] = lerp(this.poseW[j][q], target[j][q], 1 - Math.exp(-dt * 5));
+    const r = this.up.clone().cross(this.fwd).normalize();
+    _m4.makeBasis(r, this.up, this.fwd); this.g.quaternion.setFromRotationMatrix(_m4);
+    let hov = this.BL * .2 * this.hover; const bob = moving ? Math.sin(W.time * 40) * this.BL * .015 : Math.sin(W.time * 1.7) * this.BL * .006;
+    this.g.position.copy(this.pos).addScaledVector(this.up, hov + bob).addScaledVector(this.fwd, this.lunge * this.BL);
+    this.g.updateMatrixWorld(true);
+    // legs
+    const ac = this.act; let stepping = [0, 0]; for (const l of this.legs) if (l.step) stepping[l.grp]++;
+    const stepDur = clamp(.11 / (1 + sp * 4), .025, .11), lift = this.BL * .22;
+    for (const l of this.legs) {
+      if (l.step) { l.t += dt / stepDur; const tg = l.toNode >= 0 && W.st[l.toNode] ? np(l.toNode, _v2) : l.to; const k = Math.min(1, l.t); l.cur.lerpVectors(l.from, tg, smooth(k)).addScaledVector(this.up, Math.sin(Math.PI * k) * lift); if (l.t >= 1) { l.step = false; l.node = l.toNode; l.p.copy(tg); emit(l.node, .12); } }
+      else { if (l.node >= 0 && W.st[l.node]) np(l.node, l.cur); else l.cur.copy(l.p); if (l.node >= 0 && W.st[l.node] && !W.hold[l.node]) force(l.node, -this.up.x * 3, -this.up.y * 3 - 2.5, -this.up.z * 3); }
+      this.idealFoot(l, _v1);
+      const thr = l.Lt * (moving ? .22 : .34);
+      const lost = l.node >= 0 && !W.st[l.node];
+      if (!l.step && (l.cur.distanceTo(_v1) > thr || lost || (this.holdMode && l.j <= 1 && l.node !== W.B.meta.H)) && stepping[1 - l.grp] === 0) {
+        if (moving) _v1.addScaledVector(mv, .25 / Math.max(dt, 1e-3) * stepDur);
+        l.step = true; l.t = 0; l.from.copy(l.cur); l.toNode = this.snap(_v1, l); l.to.copy(_v1); if (l.toNode >= 0) np(l.toNode, l.to); stepping[l.grp]++;
+      }
+      // overrides from actions
+      const foot = l.cur.clone();
+      if (ac) {
+        const k = clamp(ac.t / ac.dur, 0, 1), pulse = Math.sin(Math.PI * k);
+        if (ac.type === 'tug' && l.j === 0) foot.lerp(this.pos, .35 * pulse);
+        if (ac.type === 'tap' && l.j === 0) foot.addScaledVector(this.up, this.BL * .45 * Math.max(0, Math.sin(ac.t * 14 + (l.s > 0 ? 0 : 1.6))));
+        if ((ac.type === 'wrap' || ac.type === 'comb') && l.j === 3) { const sp2 = this.g.localToWorld(this.spinLocal.clone()); foot.lerp(sp2, .5 + .45 * Math.sin(ac.t * (ac.type === 'comb' ? 30 : 16) + (l.s > 0 ? 0 : Math.PI))); foot.addScaledVector(this.up, this.BL * .3); }
+        if (ac.type === 'wrap' && l.j === 0) foot.addScaledVector(this.fwd, this.BL * .3).addScaledVector(this.up, this.BL * .2);
+        if (ac.type === 'bite' && l.j <= 1) foot.addScaledVector(this.fwd, this.BL * .3 * pulse).addScaledVector(this.up, this.BL * .25 * pulse);
+      }
+      this.ik(l, foot);
+    }
+    if (ac) { ac.t += dt; if (ac.type === 'bite') this.lunge = Math.sin(Math.PI * clamp(ac.t / ac.dur, 0, 1)) * .35; if (ac.type === 'crouch') this.hover = lerp(1, .35, Math.sin(Math.PI * clamp(ac.t / ac.dur, 0, 1))); if (ac.type === 'shake') { this.hover = 1 + Math.sin(ac.t * 38) * .5; for (const l of this.legs) if (l.node >= 0) force(l.node, this.up.x * Math.sin(ac.t * 38) * 120, this.up.y * Math.sin(ac.t * 38) * 120, this.up.z * Math.sin(ac.t * 38) * 120); } if (ac.t >= ac.dur) { this.act = null; this.lunge = 0; this.hover = 1; } }
+  }
+  ik(l, foot) {
+    const H = this.g.localToWorld(l.hip.clone()); const a = l.L[0], b = l.L[1] + l.L[2] * .95;
+    const toF = foot.clone().sub(H); let d = toF.length(); const n = toF.divideScalar(d || 1); d = clamp(d, Math.abs(a - b) + 1e-4, a + b - 1e-4);
+    const out = H.clone().sub(this.g.position).normalize(); const pole = this.up.clone().multiplyScalar(1.2).addScaledVector(out, .35); pole.addScaledVector(n, -pole.dot(n)).normalize();
+    const ca = (a * a + d * d - b * b) / (2 * a * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+    const knee = H.clone().addScaledVector(n, a * ca).addScaledVector(pole, a * sa); const F = H.clone().addScaledVector(n, d);
+    const ankle = knee.clone().lerp(F, l.L[1] / (l.L[1] + l.L[2])).addScaledVector(pole, l.L[2] * .18);
+    const pts = [H, knee, ankle, F];
+    for (let q = 0; q < 3; q++) { const m = l.meshes[q], A = pts[q], B = pts[q + 1]; const dv = B.clone().sub(A); const len = dv.length(); m.position.copy(A); m.quaternion.setFromUnitVectors(_v3.set(0, 1, 0), dv.divideScalar(len || 1)); m.scale.set(m.userData.r, len, m.userData.r); }
+    l.joints[0].position.copy(knee); l.joints[1].position.copy(ankle);
+    if (l.tuft) { const m = l.tuft; m.position.copy(knee); m.quaternion.copy(l.meshes[1].quaternion); m.scale.set(m.userData.r, l.meshes[1].scale.y * .8, m.userData.r); }
+  }
+  spinneret(out = V3()) { return out.copy(this.spinLocal).applyMatrix4(this.g.matrixWorld); }
+  mouth(out = V3()) { return out.copy(this.mouthLocal).applyMatrix4(this.g.matrixWorld); }
+}
+
+/* ================= insects ================= */
+const INSECTS = {
+  fly: { name: 'Housefly', len: .075, col: '#2f3032', eye: '#9a2a22', wings: 2, wl: .072, str: 1, buzz: 175, esc: [10, 24], fat: .025, freezes: true },
+  fruitfly: { name: 'Fruit fly', len: .042, col: '#b98a3c', eye: '#d0352a', wings: 2, wl: .045, str: .45, buzz: 235, esc: [7, 18], fat: .045, small: true, freezes: true },
+  moth: { name: 'Moth', len: .085, col: '#8c785c', wings: 4, wl: .1, str: .9, buzz: 55, esc: [4, 9], fat: .02, scales: true },
+  beetle: { name: 'Beetle', len: .07, col: '#1e2a1c', wings: 0, str: 1.15, buzz: 0, esc: [14, 30], fat: .02, crawler: true }
+};
+function wingTexture(kind) {
+  const [c, g] = cv(128, 256); const p = new Path2D();
+  if (kind === 'moth') { p.moveTo(64, 250); p.bezierCurveTo(-10, 160, 10, 20, 64, 4); p.bezierCurveTo(128, 30, 140, 170, 64, 250); g.save(); g.clip(p); g.fillStyle = '#8a7656'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 700; i++) { g.fillStyle = pick(['#5a4a34', '#a8946c', '#6e5c42', '#c2ae84']); g.globalAlpha = .5; g.fillRect(R() * 128, R() * 256, 3, 2); } g.globalAlpha = .8; g.strokeStyle = '#3e3020'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(10, 80 + i * 50); g.quadraticCurveTo(64, 70 + i * 50, 120, 90 + i * 50); g.stroke(); } g.restore(); }
+  else { p.moveTo(64, 252); p.bezierCurveTo(20, 180, 26, 30, 64, 6); p.bezierCurveTo(108, 40, 112, 190, 64, 252); g.save(); g.clip(p); g.fillStyle = 'rgba(220,230,240,.28)'; g.fillRect(0, 0, 128, 256); g.strokeStyle = 'rgba(40,30,20,.75)'; g.lineWidth = 1.6; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(64, 250); g.quadraticCurveTo(40 + i * 12, 140, 44 + i * 9, 20); g.stroke(); } g.beginPath(); g.moveTo(40, 120); g.lineTo(90, 110); g.stroke(); g.restore(); g.strokeStyle = 'rgba(60,50,40,.7)'; g.lineWidth = 2; g.stroke(p); }
+  return tex(c);
+}
+const wrapTex = (() => { let t; return () => t || (t = (() => { const [c, g] = cv(256, 256); g.fillStyle = '#f2eee2'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 260; i++) { g.lineWidth = R() * 2; g.beginPath(); const y = R() * 256; g.moveTo(0, y); g.bezierCurveTo(80, y + rr(-40, 40), 170, y + rr(-40, 40), 256, y + rr(-60, 60)); g.stroke(); } g.strokeStyle = 'rgba(160,150,130,.35)'; for (let i = 0; i < 90; i++) { g.lineWidth = 1; g.beginPath(); const y = R() * 256; g.moveTo(0, y); g.lineTo(256, y + rr(-80, 80)); g.stroke(); } return tex(c); })()); })();
+const dust = [];
+class Insect {
+  constructor(kind) {
+    const d = INSECTS[kind]; this.kind = kind; this.d = d; const L = d.len; this.g = new THREE.Group(); scene.add(this.g);
+    const body = new THREE.MeshPhysicalMaterial({ color: d.col, roughness: kind === 'beetle' ? .25 : .5, clearcoat: kind === 'beetle' ? 1 : .3, sheen: kind === 'moth' ? 1 : .3, sheenColor: new THREE.Color('#d8c8a0') });
+    const add = (geo, mat, s, p) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); this.g.add(m); return m; };
+    if (kind === 'beetle') { add(ballGeo, body, [L * .36, L * .22, L * .4], [0, L * .12, -L * .08]); add(ballGeo, body, [L * .2, L * .14, L * .14], [0, L * .1, L * .3]); add(ballGeo, body, [L * .13, L * .1, L * .1], [0, L * .08, L * .45]); }
+    else { add(ballGeo, body, [L * .17, L * .16, L * .2], [0, 0, L * .1]); add(ballGeo, body, [L * .14, L * .13, L * .3], [0, -L * .02, -L * .28]); add(ballGeo, body, [L * .12, L * .11, L * .1], [0, 0, L * .36]);
+      if (d.eye) { const em = new THREE.MeshPhysicalMaterial({ color: d.eye, roughness: .3, clearcoat: 1 }); for (const s of [-1, 1]) add(ballGeo, em, [L * .07, L * .09, L * .08], [s * L * .08, L * .02, L * .38]); } }
+    this.wings = [];
+    if (d.wings) { const wm = new THREE.MeshPhysicalMaterial({ map: wingTexture(kind), transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: .2, iridescence: kind === 'moth' ? 0 : 1, iridescenceIOR: 1.3, metalness: 0 }); const wg = new THREE.PlaneGeometry(d.wl * .45, d.wl); wg.translate(0, d.wl / 2, 0); wg.rotateX(-Math.PI / 2);
+      for (let i = 0; i < d.wings; i++) { const s = i % 2 ? 1 : -1; const piv = new THREE.Group(); piv.position.set(s * L * .06, L * .1, L * (i < 2 ? .12 : .02)); const w = new THREE.Mesh(wg, wm); w.rotation.y = s * (i < 2 ? 2.3 : 2.7); w.scale.setScalar(i < 2 ? 1 : .8); piv.add(w); this.g.add(piv); this.wings.push({ piv, s }); } }
+    this.legs = []; const lmat = new THREE.MeshStandardMaterial({ color: '#1a1612', roughness: .6 });
+    for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, row = Math.floor(i / 2); const m = new THREE.Mesh(legGeo, lmat); m.scale.set(L * .015, L * .5, L * .015); m.position.set(s * L * .1, -L * .05, L * (.15 - row * .14)); m.rotation.set(0, 0, s * 2.2); this.g.add(m); this.legs.push(m); }
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ map: wrapTex(), transparent: true, opacity: 0, roughness: .7, color: '#f6f2e6', depthWrite: false })); sh.scale.set(L * .32, L * .3, L * .62); this.g.add(sh); this.shell = sh;
+    this.state = 'fly'; this.E = 1; this.wrap = 0; this.venom = 0; this.nodes = []; this.t = 0; this.stuckT = 0; this.esc = rr(d.esc[0], d.esc[1]); this.pos = V3(); this.vel = V3(); this.spin = 0; this.struggle = 0; this.alpha = 1; this.q = new THREE.Quaternion(); this.burst = 0; this.walkTo = -1;
+  }
+  remove() { scene.remove(this.g); this.state = 'gone'; }
+  attach(target, nRad = .07) {
+    const ns = nodesNear(target, nRad).slice(0, this.d.small ? 2 : 3); if (!ns.length) { const n = nearestNode(target); if (n >= 0) ns.push(n); }
+    this.nodes = ns; this.state = 'stuck'; this.stuckT = 0;
+  }
+  center(out = V3()) { out.set(0, 0, 0); let n = 0; for (const i of this.nodes) { if (!W.st[i]) continue; out.add(np(i, _v2)); n++; } return n ? out.divideScalar(n) : out.copy(this.pos); }
+  update(dt, spiderMoving) {
+    const d = this.d; this.t += dt; const L = d.len;
+    const flap = (amp, f) => this.wings.forEach((w, i) => { w.piv.rotation.z = w.s * (amp * Math.sin(this.t * f + i)); w.piv.rotation.x = amp * .3 * Math.cos(this.t * f); });
+    if (this.state === 'fly') {
+      const k = Math.min(1, this.t / this.dur); const tg = np(this.tn, _v2); const p = this.p0.clone().lerp(this.p1, k).lerp(this.p1.clone().lerp(tg, k), k);
+      const dir = p.clone().sub(this.pos); if (dir.lengthSq() > 1e-9) this.g.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir.normalize()), .3);
+      this.pos.copy(p); flap(1.1, 90);
+      if (k >= 1) { this.onLand && this.onLand(this); }
+    } else if (this.state === 'stuck' || this.state === 'lifted') {
+      this.stuckT += dt; this.nodes = this.nodes.filter(i => W.st[i]);
+      if (!this.nodes.length) { this.state = 'fall'; this.vel.set(0, 0, 0); return; }
+      this.center(this.pos);
+      if (this.venom) this.E = Math.max(0, this.E - dt * .45);
+      else this.E = Math.max(.22, this.E - dt * d.fat);
+      const frozen = d.freezes && spiderMoving; this.burst -= dt; if (this.burst < -rr(.4, 1.6)) this.burst = rr(.3, 1.1);
+      const s = this.E * (this.burst > 0 ? 1 : .18) * (frozen ? .06 : 1) * (1 - this.wrap * .85); this.struggle = lerp(this.struggle, s, .25);
+      if (s > .02) for (const i of this.nodes) emit(i, s * d.str * 1.6);
+      if (s > .02) for (const i of this.nodes) force(i, gauss() * 750 * d.str * s, gauss() * 750 * d.str * s, gauss() * 750 * d.str * s);
+      flap(this.struggle > .1 ? .9 * this.struggle : .05, 70);
+      this.legs.forEach((m, i) => m.rotation.x = Math.sin(this.t * 25 + i) * .6 * this.struggle);
+      this.spin += dt * this.spinRate; this.g.quaternion.setFromAxisAngle(this.axis || V3(0, 0, 1), 0).multiply(this.q); this.g.rotateZ(Math.sin(this.t * 13) * .25 * this.struggle + this.spin);
+      if (!this.venom && this.wrap < .3) { this.escT = (this.escT || 0) + dt * (1 + W.wind * 1.4) * (this.struggle > .2 ? 1.4 : .5) * Math.min(1, 3 / Math.max(1, this.nodes.length)) ** 1.5; if (this.escT > this.esc && this.state === 'stuck') { this.state = 'escape'; this.t = 0; this.vel.set(rr(-1, 1), rr(.6, 1.2), rr(.3, 1)).multiplyScalar(.9); this.onEscape && this.onEscape(this); if (d.scales) for (let i = 0; i < 60; i++) dust.push({ p: this.pos.clone(), v: V3(gauss(), gauss(), gauss()).multiplyScalar(.12), life: rr(1, 2.5) }); } }
+    } else if (this.state === 'walk' || this.state === 'crawl') {
+      flap(.04, 20); this.legs.forEach((m, i) => m.rotation.x = Math.sin(this.t * 30 + i * 2) * .5);
+      const tgt = this.walkTo >= 0 ? np(this.walkTo, _v2) : this.walkP;
+      const dir = tgt.clone().sub(this.pos); const dl = dir.length(); const spd = (d.crawler ? .09 : .07) * ((d.freezes && spiderMoving) ? .05 : 1);
+      if (dl > 1e-4) { this.pos.addScaledVector(dir, Math.min(1, spd * dt / dl)); dir.y = 0; if (dir.lengthSq() > 1e-8) this.g.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir.normalize()), .15); }
+      if (this.walkNode >= 0 && W.st[this.walkNode]) { force(this.walkNode, 0, -25 * d.str, 0); emit(this.walkNode, ((d.freezes && spiderMoving) ? .05 : .55) * d.str * (.6 + .4 * Math.sin(this.t * 17))); }
+      if (dl < .01) this.onArrive && this.onArrive(this);
+    } else if (this.state === 'carried') { this.g.visible = true; }
+    else if (this.state === 'escape') { this.pos.addScaledVector(this.vel, dt); this.vel.y += dt * .2; flap(1.1, 90); if (this.t > 2.5) this.remove(); }
+    else if (this.state === 'fall' || this.state === 'husk') { this.vel.y -= dt * 2.4; this.pos.addScaledVector(this.vel, dt); this.alpha -= dt * .4; this.g.traverse(m => { if (m.material) { m.material.transparent = true; m.material.opacity = Math.min(m.material.opacity ?? 1, this.alpha); } }); if (this.alpha <= 0) this.remove(); }
+    this.shell.material.opacity = Math.min(.96, this.wrap * 1.1); this.shell.scale.set(L * (.3 + .08 * this.wrap), L * (.28 + .08 * this.wrap), L * (.6 + .06 * this.wrap));
+    this.g.position.copy(this.pos);
+  }
+}
+/* ================= app state ================= */
+const S = { sp: 'araneus', tool: 'feed', prey: 'fly', view: 0, speed: 10, slow: 1, sound: false, clock: 0 };
+let SP = SPECIES.araneus, spider = null, insects = [], WEB = null;
+const BUILD = { on: false, i: 0, cur: null, stages: [], si: -1 };
+const AI = { task: null, kind: 'idle', noise: .05, cool: 0, damage: [], dmgT: 0, pend: [], feeding: null, held: null, hold: false, releases: 0 };
+
+/* ================= narration + log ================= */
+function setNarr(title, text, meta = '') { $('#stageTitle').textContent = title; $('#stageText').textContent = text; $('#stageMeta').textContent = meta; }
+function clockStr() { const s = Math.floor(S.clock); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+let logN = 0;
+function log(title, text = '') { const li = document.createElement('li'); li.innerHTML = '<b></b><strong></strong> <span></span>'; li.children[0].textContent = clockStr(); li.children[1].textContent = title; li.children[2].textContent = text; const ol = $('#log'); ol.prepend(li); while (ol.children.length > 60) ol.lastChild.remove(); $('#logCount').textContent = ++logN; }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms); }
+function stageInfo(id) { const k = SP.stageMap[id] || id; return STAGES[k] || [id, '']; }
+function renderStagebar() { $('#stagebar').innerHTML = BUILD.stages.map((_, i) => `<span class="${i < BUILD.si ? 'done' : i === BUILD.si ? 'on' : ''}"></span>`).join(''); }
+function setStage(id) { BUILD.si = BUILD.stages.indexOf(id); const [t, x] = stageInfo(id); setNarr(t, x, BUILD.on ? `Stage ${BUILD.si + 1} of ${BUILD.stages.length} · ${S.speed}× speed` : ''); renderStagebar(); if (BUILD.on) log(t); }
+
+/* ================= species load / build ================= */
+function loadSpecies(id, build = true) {
+  S.sp = id; SP = SPECIES[id]; store('sp', id);
+  R = mulberry((Date.now() & 0xffff) + id.length * 977);
+  WEB = SP.gen(Object.assign({ BL: SP.body.BL }, SP.P));
+  buildEnv(SP, WEB);
+  insects.forEach(i => i.remove()); insects = []; dust.length = 0;
+  if (spider) spider.dispose(); spider = new Spider(SP);
+  BUILD.stages = WEB.steps.filter(s => s.op === 'stage').map(s => s.id);
+  AI.task = null; AI.kind = 'idle'; AI.damage = []; AI.pend = []; AI.feeding = null; AI.hold = false; S.clock = 0;
+  camera.position.set(...SP.cam); controls.target.set(...SP.target); controls.update();
+  document.querySelectorAll('.sp').forEach(b => b.setAttribute('aria-current', b.dataset.id === id));
+  renderPrey(); $('#log').innerHTML = ''; logN = 0; $('#logCount').textContent = '';
+  log(SP.name, SP.sci);
+  if (build) startBuild(); else instantWeb();
+  if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
+}
+function firstPos() { for (const st of WEB.steps) { if (st.op === 'float') return nh(st.a); if (st.op === 'lay') { const s = WEB.segs[st.s]; return nh(st.from ?? s.a); } } return V3(); }
+function startBuild() {
+  loadWeb(WEB); BUILD.on = true; BUILD.i = 0; BUILD.cur = null; BUILD.si = -1; AI.task = null; AI.hold = false;
+  insects.forEach(i => i.remove()); insects = [];
+  spider.place(firstPos(), V3(1, 0, 0)); spider.pose = 'normal'; spider.holdMode = false; spider.restFace = null;
+  $('#buildBtn').textContent = 'Restart build'; renderStagebar();
+}
+function applyStep(st) { if (st.op === 'lay') activate(st.s); else if (st.op === 'cut') cutSeg(st.s); }
+function settle(n) { for (let i = 0; i < n; i++) physics(1 / 60); }
+function instantWeb() {
+  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.cur = null; W.growing = -1; settle(150); toRest(true);
+  BUILD.si = BUILD.stages.length - 1; const [t, x] = stageInfo('wait'); setNarr(t, x); renderStagebar(); $('#buildBtn').textContent = 'Watch it build';
+}
+function skipStage() {
+  if (!BUILD.on) return; if (BUILD.cur) { if (BUILD.cur.s !== undefined && W.act[BUILD.cur.s] === 2) activate(BUILD.cur.s); BUILD.cur = null; }
+  let last = -1; while (BUILD.i < WEB.steps.length) { const st = WEB.steps[BUILD.i]; if (st.op === 'stage' && last >= 0) break; BUILD.i++; if (st.op === 'stage') { setStage(st.id); last = 0; continue; } applyStep(st); if (st.op === 'lay') last = st.s; }
+  W.growing = -1; if (last > 0) { spider.place(np(W.b[last]), spider.fwd); } if (BUILD.i >= WEB.steps.length) finishBuild();
+}
+function finishBuild() { BUILD.on = false; W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
+function toRest(snap) {
+  const m = WEB.meta; const rn = m.rest; spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null;
+  if (SP.beh.launch) { spider.place(restPoint(), V3(1, 0, 0)); grip(true); return; }
+  if (snap) spider.place(np(rn), spider.restFace || spider.fwd); spider.ride(rn);
+}
+/* Hyptiotes: the spider is part of the line. Front legs hold the trap line (H); the anchor line ends behind her (H2),
+   and the slack loop between them pays out when she lets go. */
+function restPoint() { const m = WEB.meta; return nh(m.H).add(V3(-spider.BL * .55 - .03, 0, 0)); }
+function grip(on) {
+  const m = WEB.meta; AI.hold = on; spider.holdMode = on; W.hold[m.H] = on ? 1 : 0; W.hold[m.H2] = on ? 1 : 0;
+  if (on) { wake(m.H); wake(m.H2); AI.restX = spider.pos.x; const h2 = spider.pos.clone().addScaledVector(spider.fwd, -spider.BL * .85); W.pos.set([h2.x, h2.y, h2.z], m.H2 * 3); W.prev.set([h2.x, h2.y, h2.z], m.H2 * 3);
+    W.rl[m.anchorLine] = np(m.H2).distanceTo(np(m.tw)) * .985; gripUpdate(); W.rl[m.trap] = np(m.apex).distanceTo(np(m.H)) * .975; }
+}
+function gripUpdate() {
+  if (!AI.hold) return; const m = WEB.meta; const f = spider.fwd; const BL = spider.BL;
+  const h = spider.pos.clone().addScaledVector(f, BL * .55), rear = spider.pos.clone().addScaledVector(f, -BL * .6);
+  W.pos.set([h.x, h.y, h.z], m.H * 3); W.prev.set([h.x, h.y, h.z], m.H * 3);
+  const off = spider.pos.x - (AI.restX ?? spider.pos.x); const sag = Math.max(.004, .032 - off * .13);
+  const h2 = np(m.H2); tempLine(h2, rear, T.TRAP, 1.3);
+  let pv = rear; for (let i = 1; i <= 10; i++) { const t = i / 10; const p = rear.clone().lerp(h, t).addScaledVector(spider.up, -Math.sin(Math.PI * t) * sag * 2).add(V3(0, -Math.sin(Math.PI * t) * sag, 0)); tempLine(pv, p, T.TRAP, 1.1); pv = p; }
+}
+
+/* ================= build animator ================= */
+const BWALK = .9, BSPIN = .65;
+function nodeP(i) { return W.st[i] ? np(i) : nh(i); }
+function buildTick(dt) {
+  let budget = dt * S.speed, guard = 0;
+  while (budget > 1e-6 && BUILD.on && guard++ < 3000) {
+    if (!BUILD.cur) {
+      if (BUILD.i >= WEB.steps.length) { finishBuild(); return; }
+      const st = WEB.steps[BUILD.i++];
+      if (st.op === 'stage') { setStage(st.id); continue; }
+      if (st.op === 'cut') { cutSeg(st.s); continue; }
+      BUILD.cur = prepStep(st);
+    }
+    budget = runStep(BUILD.cur, budget, dt);
+  }
+}
+function prepStep(st) {
+  const c = { op: st.op, phase: 'walk' };
+  if (st.op === 'lay') {
+    const s = st.s; let a = W.a[s], b = W.b[s];
+    if (st.from === undefined) { if (nodeP(b).distanceToSquared(spider.pos) < nodeP(a).distanceToSquared(spider.pos)) [a, b] = [b, a]; } else if (st.from === b) [a, b] = [b, a];
+    Object.assign(c, { s, from: a, to: b, via: st.via, g: 0 }); c.path = walkPath(a);
+  } else if (st.op === 'walk') { c.path = walkPath(st.n); c.node = st.n; }
+  else if (st.op === 'walkTo') { c.p = st.p; c.path = null; }
+  else if (st.op === 'float') { Object.assign(c, { a: st.a, b: st.b, t: 0, phase: 'float' }); wake(st.a); }
+  return c;
+}
+function walkPath(target) {
+  const tp = nodeP(target); if (tp.distanceTo(spider.pos) < .004) return [];
+  if (!W.st[target]) return null; const from = nearestNode(spider.pos, .08, i => liveSegs(i) > 0);
+  if (from < 0) return null; const p = webPath(from, target, false); return p;
+}
+function runStep(c, budget, rdt) {
+  if (c.phase === 'float') {
+    c.t += rdt / 2.6; const A = np(c.a), B = nh(c.b); const k = Math.min(1, c.t); spider.place(A, B.clone().sub(A));
+    const n = WEB.meta.normal || V3(0, 0, 1); let prevP = A.clone();
+    for (let i = 1; i <= 16; i++) { const u = i / 16 * k; const p = A.clone().lerp(B, u); p.addScaledVector(n, Math.sin(u * 9 + W.time * 2.4) * .06 * u * (1.2 - k)); p.y += Math.sin(Math.PI * u) * (.12 - .16 * k) + .04 * Math.sin(W.time * 1.7 + u * 5) * (1 - k); tempLine(prevP, p, T.FRAME, 1.2); prevP = p; }
+    if (k >= 1) BUILD.cur = null; return 0;
+  }
+  if (c.phase === 'walk') {
+    if (c.op === 'walkTo') { const left = spider.moveToward(c.p, budget * BWALK); if (left > 0 || spider.pos.distanceTo(c.p) < 1e-4) { BUILD.cur = null; } return left / BWALK; }
+    const target = c.op === 'lay' ? c.from : c.node; let left;
+    if (c.path && c.path.length) { if (!c.started) { spider.setPath(c.path); c.started = 1; } left = spider.advance(budget * BWALK); if (!spider.arrived) return 0; }
+    else left = spider.moveToward(nodeP(target), budget * BWALK);
+    if (spider.pos.distanceTo(nodeP(target)) > 1e-3 && left <= 0) return 0;
+    if (c.op === 'walk') { BUILD.cur = null; return left / BWALK; }
+    c.phase = 'spin'; wake(c.from); W.act[c.s] = 2; W.growing = c.s; W.growFrom = (c.from === W.b[c.s]) ? 1 : 0; return left / BWALK;
+  }
+  if (c.phase === 'spin') {
+    const ty = W.typ[c.s]; const sp = (ty === T.STICKY || ty === T.CRIB ? .55 : ty === T.SHEET ? .9 : 1) * BSPIN;
+    const A = nodeP(c.from), B = nodeP(c.to); let dist = budget * sp;
+    if (c.via) { const L1 = A.distanceTo(c.via), L = L1 + c.via.distanceTo(B); c.g += dist / L; const d = c.g * L; spider.pos.copy(d < L1 ? A.clone().lerp(c.via, d / L1) : c.via.clone().lerp(B, Math.min(1, (d - L1) / (L - L1)))); }
+    else { const L = Math.max(A.distanceTo(B), 1e-4); c.g += dist / L; spider.pos.copy(A).lerp(B, Math.min(1, c.g)); }
+    spider.rideNode = -1; W.growTip.copy(spider.pos);
+    if (c.g >= 1) { activate(c.s); W.growing = -1; BUILD.cur = null; const L = c.via ? A.distanceTo(c.via) + c.via.distanceTo(B) : A.distanceTo(B); return Math.max(0, (c.g - 1) * L / sp); }
+    return 0;
+  }
+  return 0;
+}
+
+/* ================= the spider's brain: it only knows what its feet feel ================= */
+function footVib() { let m = 0, node = -1; for (const l of spider.legs) if (l.node >= 0 && W.st[l.node] && !l.step) { if (W.sig[l.node] > m) { m = W.sig[l.node]; node = l.node; } } return { v: m, node }; }
+function vibSource(excl) {
+  let best = -1, bv = 0; const ex2 = excl * excl; let sum = 0, n = 0;
+  for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.pin[i]) continue; const v = W.sig[i]; sum += v; n++; const dx = W.pos[i * 3] - spider.pos.x, dy = W.pos[i * 3 + 1] - spider.pos.y, dz = W.pos[i * 3 + 2] - spider.pos.z; if (dx * dx + dy * dy + dz * dz < ex2) continue; if (v > bv) { bv = v; best = i; } }
+  AI.noise = lerp(AI.noise, n ? sum / n : 0, .03);
+  return { node: best, v: bv };
+}
+const thr = () => AI.noise * 2.5 + .1;
+function startTask(kind, gen) { AI.kind = kind; AI.task = gen; gen.next(0); }
+function* waitT(t) { while (t > 0) { const dt = yield; t -= dt; } }
+function* act(type, dur) { spider.act = { type, t: 0, dur }; yield* waitT(dur); }
+function* goNode(n, speed, stopDist = 0, avoid = true) {
+  let path = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), n, avoid); if (!path) { const p = np(n); while (spider.pos.distanceTo(p) > stopDist + 1e-3) { const dt = yield; spider.moveToward(np(n, p), speed * dt); } return; }
+  spider.setPath(path); spider.face(null);
+  while (!spider.arrived) { const dt = yield; spider.advance(speed * dt); if (stopDist && spider.pos.distanceTo(np(n)) < stopDist) { spider.setPath([]); spider.ride(n); break; } }
+}
+function preyNear(p, r) { let best = null, bd = r; for (const q of insects) { if (!['stuck', 'lifted', 'walk', 'crawl'].includes(q.state)) continue; const d = q.pos.distanceTo(p); if (d < bd) { bd = d; best = q; } } return best; }
+function speedNow(base) { return base * (1 - SP.beh.windSlow * W.wind); }
+
+function* returnSeq() {
+  const m = WEB.meta; spider.face(null);
+  if (SP.beh.launch) { yield* goNode(m.H, speedNow(SP.beh.speed)); const p = restPoint(); while (spider.pos.distanceTo(p) > .002) { const dt = yield; spider.moveToward(p, .3 * dt); } spider.fwd.set(1, 0, 0); grip(true); if (linkHH >= 0) { cutSeg(linkHH); linkHH = -1; } }
+  else yield* goNode(m.rest, speedNow(SP.beh.speed) * .7);
+  spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null; spider.ride(m.rest);
+  if (AI.held) { feedStart(AI.held); }
+}
+let linkHH = -1;
+function letGo() { if (!AI.hold) return; const m = WEB.meta; grip(false); linkHH = addSeg(m.H, m.H2, T.TRAP, 1); activate(linkHH); }
+
+function* huntSeq(src) {
+  const B = SP.beh; const BL = spider.BL; spider.pose = 'normal';
+  log('Vibration', SP.beh.launch ? 'Something hit the capture threads.' : WEB.meta.kind === 'orb' ? 'Her feet pick up a signal. She turns toward the spoke carrying the strongest vibration.' : 'Her feet pick up a signal through the threads, and she turns toward it.');
+  setNarr('Something hit the web', 'She knows only what her feet feel: which threads are shaking, and how hard.');
+  yield* waitT(B.detect * (1 + W.wind * .8) * rr(.7, 1.3));
+  let target = src.node;
+  if (B.launch && AI.hold) { yield* launchSeq(target); if (WEB.meta.anchorLine >= 0 && W.act[WEB.meta.anchorLine] !== 1) return; letGo(); }
+  spider.face(np(target)); spider.restFace = null; yield* waitT(.35);
+  if (B.probe === 'tug') { log('Tugging the spokes', 'Testing the line: pulling on a thread makes trapped prey shake and reveals where it is.'); yield* act('tug', .45); yield* waitT(.25); }
+  if (B.dash) { yield* dashSeq(target); return; }
+  setNarr('Closing in', WEB.meta.kind === 'cobweb' ? 'Down through the tangle toward the struggling prey.' : SP.beh.probe === 'shake' ? 'If the signal fades she stops and probes. The fly tends to freeze while she moves, and struggle while she is still.' : 'Running along the spokes, avoiding her own sticky spiral where she can.');
+  let quiet = 0, probes = 0, repath = 0; spider.face(null);
+  for (; ;) {
+    const dt = yield; repath -= dt;
+    const s = vibSource(BL * 2.5); if (s.node >= 0 && s.v > thr() * 1.2) { quiet = 0; target = s.node; } else quiet += dt;
+    if (quiet > .9 && probes < 3 && B.probe !== 'none') { probes++; spider.setPath([]); spider.ride(nearestNode(spider.pos));
+      if (B.probe === 'shake') { const c = R() < .5 ? 'crouch' : 'shake'; log(c === 'crouch' ? 'Crouching' : 'Shaking the web', 'The signal faded. She pauses to make the fly\'s own movement stand out.'); yield* act(c, c === 'crouch' ? .9 : .7); yield* waitT(rr(.5, 1.2)); }
+      else { log('Pause and tug', 'Signal lost. She stops and tugs to provoke movement.'); yield* act('tug', .45); yield* waitT(.6); }
+      quiet = 0; repath = 0; continue; }
+    if (repath <= 0 || spider.arrived) { const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, true); if (p) spider.setPath(p); repath = .4; }
+    spider.advance(speedNow(B.speed) * dt);
+    const prey = preyNear(spider.pos, BL * 1.1 + .04);
+    if (prey) { yield* attackSeq(prey); return; }
+    if (spider.arrived && quiet > 2.5) { log('Nothing there', 'She reaches the spot, finds nothing to eat, and heads back.'); yield* act('tap', 1.1); startTask('return', returnSeq()); return; }
+  }
+}
+function* dashSeq(target) { // grass spider: fast runs broken by stops and heading changes
+  const BL = spider.BL; let stops = Math.max(0, Math.round(2.2 + 1.6 * gauss())); log('Dash', `Out of the funnel. Lab runs averaged 2.2 stops per run and peaked near 37 body lengths per second. This run: ${stops} stop${stops === 1 ? '' : 's'}.`);
+  setNarr('Dash', 'Speed, not glue. The sheet only slows prey down; she has to get there first.');
+  let runT = rr(.12, .3), tot = 0;
+  for (; ;) {
+    const dt = yield; tot += dt;
+    const s = vibSource(BL * 1.5); if (s.node >= 0 && s.v > thr()) target = s.node;
+    const prey = preyNear(spider.pos, BL * 1.4);
+    if (prey) { yield* attackSeq(prey); return; }
+    runT -= dt;
+    if (runT < 0 && stops > 0) { stops--; spider.setPath([]); spider.ride(nearestNode(spider.pos)); const tp = np(target); spider.face(tp); yield* waitT(rr(.12, .45)); spider.face(null); runT = rr(.15, .35); }
+    const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, false); if (p) spider.setPath(p);
+    const v = Math.min(37 * BL * .55, speedNow(SP.beh.speed)); spider.advance(v * dt);
+    if (tot > 6) { log('Lost it', 'The prey got away before she reached it.'); startTask('return', returnSeq()); return; }
+  }
+}
+function* launchSeq(target) {
+  const m = WEB.meta; const BL = spider.BL;
+  if (W.act[m.anchorLine] !== 1) { log('No launch', 'The anchor line is cut, so she cannot load the web.'); return; }
+  const base = spider.pos.clone(); const prey = preyNear(np(target), .2); AI.extra = 0;
+  for (let r = 0; r < 2; r++) {
+    setNarr('Loading the spring', 'She hauls backward hand over hand, pulling the four spokes and every capture thread tight.');
+    log(r ? 'Tighten again' : 'Hauling back', r ? 'The prey is still struggling, so she reloads the web.' : 'Hand-over-hand pulls on the trap line.');
+    for (let k = 0; k < 3; k++) { const goal = base.clone().add(V3(-.025 * (k + 1), 0, 0)); while (spider.pos.distanceTo(goal) > .001) { const dt = yield; spider.moveToward(goal, .16 * dt); } yield* waitT(.12); }
+    yield* waitT(.25);
+    log('Release', 'She lets go of the slack. Spider and web fly forward about 2-3 cm; she stops abruptly but the silk keeps moving, folding around the fly.');
+    setNarr('Release', 'Try slow motion to see the threads keep going after she stops.');
+    const goal = base.clone().add(V3(.22, 0, 0)); let caught = AI.extra || 0;
+    while (spider.pos.distanceTo(goal) > .001) { const dt = yield; spider.moveToward(goal, 3.2 * dt); }
+    for (let t = 0; t < .9;) { const dt = yield; t += dt; if (prey && prey.nodes.length < 7) { for (const i of nodesNear(prey.pos, .065)) if (!prey.nodes.includes(i) && caught < 4) { prey.nodes.push(i); caught++; } } }
+    if (caught > (AI.extra || 0)) log('Extra threads', `${caught - (AI.extra || 0)} more capture thread${caught - (AI.extra || 0) > 1 ? 's' : ''} touched the prey (up to four were seen in experiments).`); AI.extra = caught;
+    yield* waitT(.6);
+    if (!prey || prey.E < .45 || prey.state !== 'stuck') break;
+  }
+  setNarr('Reloading', 'She takes up the slack before going out.');
+  const back = base.clone(); while (spider.pos.distanceTo(back) > .002) { const dt = yield; spider.moveToward(back, .25 * dt); }
+}
+function* attackSeq(prey) {
+  const B = SP.beh; const plan = prey.d.small ? B.small : prey.kind === 'moth' ? B.moth : B.attack; const BL = spider.BL;
+  spider.setPath([]); spider.ride(nearestNode(spider.pos)); spider.face(prey.pos);
+  if (prey.state === 'walk' || prey.state === 'crawl') { prey.state = 'stuck'; prey.attach(prey.pos, .05); }
+  for (const a of plan) {
+    if (prey.state === 'escape' || prey.state === 'gone') { log('Escaped', 'The prey broke free before she could secure it.'); startTask('return', returnSeq()); return; }
+    if (a === 'wrap' || a === 'wrapLong') {
+      const dur = B.wrapT * (a === 'wrapLong' ? 1.5 : 1) * (prey.d.small ? .5 : 1);
+      log(a === 'wrapLong' ? 'Wrapping, and wrapping' : 'Wrap attack', a === 'wrapLong' ? 'Uloborids have no venom glands at all, so silk does the whole job: she swathes the prey in wrapping silk, turning it as she goes.' : 'She throws swathes of wrapping silk with her hind legs, turning the prey to bind it.');
+      setNarr('Wrapping', 'Wrapping silk comes from a different gland than the web threads. Switch to Silk types to see it.');
+      spider.face(prey.pos); prey.spinRate = 5; spider.act = { type: 'wrap', t: 0, dur };
+      for (let t = 0; t < dur;) { const dt = yield; t += dt; prey.wrap = Math.min(1, prey.wrap + dt / dur); const sp2 = spider.spinneret(); for (let i = 0; i < 4; i++) tempLine(sp2, prey.pos.clone().add(V3(gauss(), gauss(), gauss()).multiplyScalar(prey.d.len * .3)), T.WRAP, .9, .8); }
+      prey.spinRate = 0; if (!B.venom && a === 'wrapLong') prey.E = Math.min(prey.E, .12);
+    } else if (a === 'comb') {
+      log('Combing sticky silk', 'Facing away, she uses the bristle combs on her hind legs to fling sticky silk over the prey from a safe distance.'); setNarr('Sticky silk', 'Comb-footed spiders throw glue-coated silk with their fourth legs.');
+      const away = spider.pos.clone().multiplyScalar(2).sub(prey.pos); spider.face(away); spider.act = { type: 'comb', t: 0, dur: B.wrapT };
+      for (let t = 0; t < B.wrapT;) { const dt = yield; t += dt; prey.wrap = Math.min(.8, prey.wrap + dt / B.wrapT * .6); const sp2 = spider.spinneret(); for (let i = 0; i < 3; i++) tempLine(sp2, prey.pos.clone().add(V3(gauss(), gauss(), gauss()).multiplyScalar(prey.d.len * .35)), T.STICKY, 1, .85); }
+    } else if (a === 'bite') {
+      spider.face(prey.pos); log('Bite', B.venom ? 'A quick bite injects venom.' : ''); yield* act('bite', .38); if (B.venom) prey.venom = 1; if (B.dash && prey.d.wings) prey.state = 'stuck';
+    } else if (a === 'wait') {
+      setNarr('Waiting for the venom', 'She holds back until the struggling stops.'); for (let t = 0; t < 4 && prey.E > .08;) { const dt = yield; t += dt; }
+    } else if (a === 'cut') {
+      log('Cut free', 'She cuts the bundle out of the web.'); prey.nodes = []; prey.state = 'carried'; AI.held = prey; yield* waitT(.3);
+    } else if (a === 'carry' || a === 'haul') {
+      log(a === 'haul' ? 'Hauling up' : 'Carrying it home', a === 'haul' ? 'Back up into the tangle with the bundle hanging from her spinnerets.' : 'Back to the hub with the bundle hanging from her spinnerets on a short line.');
+      prey.state = 'carried'; AI.held = prey; startTask('return', returnSeq()); return;
+    } else if (a === 'drag') {
+      log('Dragging it home', 'Jaws locked on, she pulls the prey back into the funnel.'); prey.state = 'held'; prey.nodes = []; AI.held = prey; startTask('return', returnSeq()); return;
+    } else if (a === 'feedHere') {
+      prey.state = 'held'; prey.nodes = []; AI.held = prey; feedStart(prey); return;
+    } else if (a === 'feed') { feedStart(prey); return; }
+  }
+}
+function feedStart(prey) { AI.held = null; prey.state = 'held'; AI.feeding = prey; AI.feedT = 9; log('Feeding', 'Digestion takes hours; compressed here. Drop another fly and she will hang this one up for later.'); setNarr('Feeding', 'Fed. Drop another fly, or tear the web and watch what she does about it.'); AI.kind = 'feed'; AI.task = null; }
+function storeMeal() { const p = AI.feeding; if (!p) return; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [nearestNode(p.pos, .3)].filter(i => i >= 0); AI.feeding = null; log('Saved for later', 'She hangs the wrapped meal in the web and goes after the new one.'); }
+
+/* ================= damage and repair ================= */
+function registerCut(s) { const ty = W.typ[s]; AI.damage.push({ s, ty, a: W.a[s], b: W.b[s], p: np(W.a[s]).lerp(np(W.b[s]), .5) }); AI.dmgT = .8; }
+function damageReport() {
+  const d = AI.damage; AI.damage = []; if (!d.length) return; log('Torn', `${d.length} thread${d.length > 1 ? 's' : ''} cut.`); const fell = pruneFloating(); if (fell) log('Pieces fall away', `${fell} threads were left attached to nothing and drop out of the web.`);
+  const has = t => d.filter(x => t.includes(x.ty)); const c = d.reduce((a, x) => a.add(x.p), V3()).divideScalar(d.length);
+  const rep = { all: d, c, frame: has([T.FRAME, T.ANCHOR, T.TRAP]), rad: has([T.RADIAL]), cap: has([T.STICKY, T.CRIB, T.AUX]), gum: has([T.GUM, T.STICKY]).filter(x => gumOf(x.s)), sheet: has([T.SHEET]), tangle: has([T.TANGLE]) };
+  AI.pend.push({ type: 'repair', rep });
+}
+function gumOf(s) { const g = WEB.meta.gum; if (!g) return null; return g.find(q => q.segs.includes(s) || q.dbl.includes(s)) || null; }
+function* layG(s, speed = .6, walkMul = 1) { // walk to one end, spin to the other
+  const a = W.a[s], b = W.b[s]; { const seen = mainComponent(); if (!seen[a] && !seen[b]) { W.act[s] = 3; return; } if (!seen[a] && W.st[a]) { W.st[a] = 0; } if (!seen[b] && W.st[b]) { W.st[b] = 0; } } let from = a, to = b; if (nodeP(b).distanceTo(spider.pos) < nodeP(a).distanceTo(spider.pos)) { from = b; to = a; }
+  if (W.st[from]) yield* goNode(from, speedNow(SP.beh.speed) * .8 * walkMul, 0, false); else { const p = nh(from); while (spider.pos.distanceTo(p) > .002) { const dt = yield; spider.moveToward(p, .5 * walkMul * dt); } }
+  wake(from); W.act[s] = 2; W.growing = s; W.growFrom = from === b ? 1 : 0; let g = 0;
+  while (g < 1) { const dt = yield; const A = nodeP(from), B = nodeP(to); g += dt * speed / Math.max(A.distanceTo(B), .01); spider.pos.copy(A).lerp(B, Math.min(1, g)); spider.rideNode = -1; W.growTip.copy(spider.pos); }
+  activate(s); W.growing = -1; spider.ride(to);
+}
+function relay(s, type) { const a = W.a[s], b = W.b[s]; const L = nh(a).distanceTo(nh(b)); const ns = addSeg(a, b, type ?? W.typ[s]); W.rl[ns] = W.rl[s] || L * TT[W.typ[s]]; W.glue[ns] = W.glue[s]; W.dew[ns] = null; return ns; }
+function boundary(rep, pred) { const seen = mainComponent(); const set = new Set(); for (const x of rep.all) for (const i of [x.a, x.b]) if (W.st[i] && seen[i] && liveSegs(i) && (!pred || pred(i))) set.add(i); return [...set]; }
+function onRadial(i) { return W.adj[i].some(s => W.act[s] === 1 && W.typ[s] === T.RADIAL); }
+function* repairSeq(rep) {
+  const sp = S.sp; spider.pose = 'normal'; spider.restFace = null;
+  const goNear = function* (p) { const n = nearestNode(p, 1, i => liveSegs(i) > 0); if (n >= 0) yield* goNode(n, speedNow(SP.beh.speed) * .7, spider.BL * .6, false); };
+  if (sp === 'araneus') {
+    if (!rep.frame.length) { log('No repair', 'Only catching threads were cut. In experiments, cutting capture silk while the spokes stayed tight did not trigger the same repair, so the hole stays.'); setNarr('Hole left open', 'Cutting only capture silk didn\'t trigger the same repair in experiments. She leaves it.'); return; }
+    const delay = rr(1.5, 14) * (1 - .55 * W.wind); log('The sector sags', `Some spiders respond at once; others sat still for up to about 1,000 seconds. This one waits ~${delay.toFixed(0)} s (compressed). Wind shortens the wait.`);
+    setNarr('Anchor cut', 'The sector sags while she decides. Responses ranged from instant to many minutes.'); yield* waitT(delay);
+    spider.face(rep.c); yield* waitT(.4); log('Facing the damage', 'She turns to the affected sector and tugs at threads.'); yield* act('tug', .45); yield* act('tug', .45);
+    setNarr('Adding frame silk', 'She replaces the frame and anchor threads. Re-tensioning reopens much of the catching area, but the hole stays.');
+    yield* goNear(rep.c); for (const x of rep.frame) yield* layG(relay(x.s), .5);
+    if (R() < .35) { const x = rep.frame[0]; const pin = W.pin[x.a] ? x.a : W.pin[x.b] ? x.b : -1; const fnode = pin === x.a ? x.b : x.a; if (W.st[fnode]) { const ap = nh(pin >= 0 ? pin : fnode).add(V3(rr(-.15, .15), rr(-.15, .15), 0)); const an = addNode(ap, true); wake(an); const ns = addSeg(an, fnode, T.ANCHOR); yield* layG(ns, .5); log('Extra anchor', 'Occasionally a spider adds a new anchor line too.'); } }
+    log('Repair done', 'Frame restored. Much of the catching area has reopened, with a hole still visible.');
+  } else if (sp === 'uloborus') {
+    if (rep.rad.length >= 2) {
+      log('Sector destroyed', 'First, support the edges.'); setNarr('Supporting the edges', 'After a sector was destroyed, spiders often braced its edges first and rebuilt properly later.');
+      yield* waitT(rr(1, 3)); yield* goNear(rep.c);
+      const bnd = boundary(rep, onRadial); const c = rep.c; let pairs = 0;
+      for (let k = 0; k < bnd.length && pairs < 3; k++) { const a = bnd[k]; const pa = np(a).sub(c); let best = -1, bd = 0; for (const b of bnd) { if (b === a) continue; const pb = np(b).sub(c); const sc = -pa.clone().normalize().dot(pb.clone().normalize()) * pa.distanceTo(pb); if (sc > bd) { bd = sc; best = b; } } if (best >= 0) { const ns = addSeg(a, best, T.REPAIR, .97); yield* layG(ns, .55); pairs++; } }
+      log('Edges braced', 'Rebuilding waits for her early-morning building period.'); setNarr('Waiting for morning', 'Uloborus builds early in the morning. Skipping ahead…'); yield* waitT(4);
+      log('Next morning', 'Time skipped. She replaces spokes, temporary spiral and capture silk in the damaged sector. The rest of the orb stayed usable all along.'); setNarr('Next morning: reweaving', 'New spokes first, then capture silk from the outside in. (Shown sped up.)');
+      const rads = rep.rad.map(x => x.s).sort((a, b) => a - b), caps = rep.cap.filter(x => x.ty !== T.AUX).map(x => x.s).sort((a, b) => np(W.a[b]).distanceTo(WEB.meta.center) - np(W.a[a]).distanceTo(WEB.meta.center));
+      for (const s of rads) yield* layG(relay(s), 2.4, 3); for (const s of caps) yield* layG(relay(s), 2, 3);
+      log('Rewoven', 'Sector rebuilt.');
+    } else if (rep.frame.length) {
+      log('Frame damaged', 'She tightens the frame with additional strands.'); yield* waitT(rr(1, 3)); yield* goNear(rep.c);
+      for (const x of rep.frame) { yield* layG(relay(x.s), .5); yield* layG(relay(x.s, T.REPAIR), .5); }
+    } else {
+      log('Small hole', 'She strings a dry line or two between surviving structural threads across the hole.'); setNarr('Patching a small hole', 'Small holes got one or more dry lines joining surviving spokes.');
+      yield* waitT(rr(1, 2.5)); yield* goNear(rep.c); const bnd = boundary(rep, onRadial); if (bnd.length >= 2) { let a = bnd[0], b = bnd[1], bd = 0; for (const i of bnd) for (const j of bnd) { const d = np(i).distanceTo(np(j)); if (d > bd) { bd = d; a = i; b = j; } } yield* layG(addSeg(a, b, T.REPAIR, .98), .55); if (bnd.length > 3 && R() < .6) { const c2 = bnd.filter(i => i !== a && i !== b); yield* layG(addSeg(c2[0], c2[c2.length - 1], T.REPAIR, .98), .55); } }
+    }
+  } else if (sp === 'hyptiotes') {
+    const m = WEB.meta; const anc = rep.frame.filter(x => x.s === m.anchorLine || m.fa.includes(x.s) || x.s === m.trap);
+    if (anc.length) { log('Launch disabled', 'With a load-bearing line gone she cannot tension the web. (The cited study gives no repair sequence; restoring the line here is our approximation.)'); setNarr('No tension, no launch', 'A cut anchor removes the load path. Repair route: not documented, approximated.'); yield* waitT(rr(3, 6)); if (AI.hold) letGo(); for (const x of anc) yield* layG(relay(x.s), .4); startTask('return', returnSeq()); return; }
+    log('Hole left', 'No documented repair for capture threads; the hole stays.');
+  } else if (sp === 'parasteatoda') {
+    const gs = [...new Set(rep.gum.map(x => gumOf(x.s)))].filter(Boolean);
+    if (!gs.length) { log('Left as is', 'No specific repair delay is established for tangle damage. She leaves it for now.'); return; }
+    yield* waitT(rr(5, 9)); for (const g of gs) yield* newGumfoot(g);
+  } else if (sp === 'agelenopsis') {
+    log('Hole stays', 'No documented patching route. She keeps adding silk in later bouts; we approximate that by laying fresh sheet threads over the area.'); setNarr('Hole for now', 'Grass spiders keep adding silk over time. The patch arrives in a later bout.');
+    yield* waitT(rr(6, 10)); yield* goNear(rep.c); setNarr('Adding silk', 'A later building bout lays new sheet threads over the damage (approximation).');
+    const ns = nodesNear(rep.c, .26); for (let i = 0; i < Math.min(26, ns.length * 2); i++) { const a = pick(ns), b = pick(ns); if (a === b || np(a).distanceTo(np(b)) > .2) continue; yield* layG(addSeg(a, b, T.SHEET, .99), 1.2); }
+  }
+  startTask('return', returnSeq());
+}
+function* newGumfoot(g) {
+  log('New gumfoot', 'A later bout: from the scaffold she drops to the floor, walks a body length, anchors, and climbs back doubling the line.'); setNarr('Spinning a new gumfoot', 'The released line still holds its prey; she spins a fresh one beside it.');
+  yield* goNode(g.top, speedNow(SP.beh.speed) * .8, 0, false);
+  const off = V3(rr(-1, 1), 0, rr(-1, 1)).normalize().multiplyScalar(.025); let prev = g.top; const segs = [];
+  for (let i = 0; i < g.nodes.length; i++) { const id = addNode(nh(g.nodes[i]).add(off), i === g.nodes.length - 1); segs.push(addSeg(prev, id, i >= g.nodes.length - 2 ? T.STICKY : T.GUM)); prev = id; }
+  g.nodes = []; for (const s of segs) g.nodes.push(W.b[s]); g.segs = segs; g.foot = g.nodes[g.nodes.length - 1]; g.dbl = [];
+  for (let i = 0; i < segs.length; i++) { const s = segs[i]; const last = i === segs.length - 1; wake(W.a[s]); W.act[s] = 2; W.growing = s; W.growFrom = 0; const A = np(W.a[s]), B = nh(W.b[s]);
+    const route = last ? [A, g.touch.clone().add(off), B] : [A, B]; for (let r = 0; r < route.length - 1; r++) { let k = 0; const L = route[r].distanceTo(route[r + 1]); while (k < 1) { const dt = yield; k += dt * .5 / Math.max(L, .01); spider.pos.copy(route[r]).lerp(route[r + 1], Math.min(1, k)); spider.rideNode = -1; W.growTip.copy(spider.pos); } }
+    activate(s); W.growing = -1; }
+  for (let i = segs.length - 1; i >= 0; i--) { const d = addSeg(W.b[segs[i]], W.a[segs[i]], W.typ[segs[i]]); g.dbl.push(d); yield* layG(d, .7); }
+  log('Gumfoot ready', 'Sticky end on the floor, line doubled.');
+}
+
+/* ================= dispatcher ================= */
+function aiTick(dt) {
+  if (BUILD.on) return;
+  if (AI.dmgT > 0) { AI.dmgT -= dt; if (AI.dmgT <= 0) damageReport(); }
+  AI.cool -= dt;
+  const busy = AI.kind === 'hunt';
+  if (!busy && AI.cool <= 0 && !(SP.beh.launch && !AI.hold && AI.kind === 'return')) {
+    AI.still = !spider.moving ? (AI.still || 0) + dt : 0; const quiet = AI.still > .8; const fv = footVib(); const src = vibSource(spider.BL * 2);
+    const sensed = quiet && fv.v > thr() && src.node >= 0 && src.v > thr() * 1.1 && (AI.kind !== 'feed' || src.v > thr() * 1.6);
+    const launcher = SP.beh.launch && AI.hold && quiet && src.node >= 0 && src.v > thr() * 2 && np(src.node).x > WEB.meta.center.x - .45;
+    if (sensed || launcher) { if (AI.feeding) storeMeal(); if (AI.kind === 'repair' && AI.rep) { if (W.growing >= 0) { activate(W.growing); W.growing = -1; } AI.pend.unshift({ type: 'repair', at: S.clock + 8, rep: AI.rep }); log('Repair interrupted', 'Prey comes first; she will come back to it.'); } startTask('hunt', huntSeq(src)); AI.cool = 1.5; }
+  }
+  if (!AI.task && AI.kind !== 'feed' && AI.pend.length && (AI.pend[0].at || 0) <= S.clock) { const j = AI.pend.shift(); AI.rep = j.rep; startTask('repair', repairSeq(j.rep)); }
+  if (AI.task) { const g = AI.task; const r = g.next(dt); if (r.done && AI.task === g) { AI.task = null; if (AI.kind !== 'feed') AI.kind = 'idle'; } }
+  if (AI.feeding) { AI.feedT -= dt; if (AI.feedT <= 0) { const p = AI.feeding; AI.feeding = null; p.state = 'husk'; p.vel.set(rr(-.1, .1), .1, rr(-.1, .1)); log('Done feeding', 'She drops the drained husk.'); AI.kind = 'idle'; if (AI.pend.length === 0) { const [t, x] = stageInfo('wait'); setNarr(t, x); } } }
+}
+function updateHeld() {
+  for (const q of insects) {
+    if (q.state === 'held') { spider.mouth(q.pos); q.g.quaternion.copy(spider.g.quaternion); }
+    else if (q.state === 'carried') { const sp = spider.spinneret(); const hang = V3(0, -1, 0).multiplyScalar(spider.sp.upMode === 'down' ? .1 : .045); q.pos.lerp(sp.clone().add(hang), .35); tempLine(sp, q.pos, T.WRAP, 1); }
+  }
+}
+
+/* ================= prey ================= */
+function spawnPrey(kind, node, screen) {
+  if (BUILD.on) { toast('Let her finish building first, or press Instant web.'); return; }
+  const q = new Insect(kind); insects.push(q); const m = WEB.meta;
+  if (kind === 'beetle' && m.kind === 'cobweb') {
+    let best = null, bd = 1e9; for (const g of m.gum) { if (!W.pin[g.foot]) continue; const sp = toScreen(np(g.foot)); const d = Math.hypot(sp.x - screen.x, sp.y - screen.y); if (d < bd) { bd = d; best = g; } }
+    if (!best) { toast('All gumfoot lines are sprung. Wait for her to spin new ones.'); q.remove(); insects.pop(); return; }
+    const fp = np(best.foot); const a = rr(0, 6.283); q.pos.set(fp.x + Math.cos(a) * .35, FLOOR + .012, fp.z + Math.sin(a) * .35); q.walkP = V3(fp.x, FLOOR + .012, fp.z); q.walkTo = -1; q.walkNode = -1; q.state = 'crawl';
+    q.onArrive = () => { if (!W.pin[best.foot]) { q.walkP = q.pos.clone().add(V3(rr(-.5, .5), 0, rr(-.5, .5))); return; } W.pin[best.foot] = 0; q.nodes = [best.foot]; q.state = 'lifted'; q.q.setFromAxisAngle(V3(1, 0, 0), 1.2); q.spinRate = 0; q.axis = V3(0, 0, 1);
+      log('Gumfoot sprung', 'The sticky base caught the beetle. Its weak floor attachment peeled loose and tension from above hoisted the prey off the floor.'); setNarr('Sprung', 'The floor attachment let go; tension from the scaffold lifts the beetle. The scaffold\'s strong upper anchors hold.');
+      AI.pend.push({ type: 'repair', at: S.clock + 18, rep: { all: [], c: np(best.top), frame: [], rad: [], cap: [], gum: [{ s: best.segs[0] }], sheet: [], tangle: [] } }); };
+    log('Beetle released', 'It wanders across the floor.'); return q;
+  }
+  const tp = np(node); const out = (m.normal || V3(0, 0, 1)).clone(); if (out.dot(camera.position.clone().sub(tp)) < 0) out.negate();
+  q.p0 = tp.clone().addScaledVector(out, 1.2).add(V3(rr(-.8, .8), rr(.2, .8), rr(-.3, .3))); q.p1 = tp.clone().lerp(q.p0, .45).add(V3(rr(-.3, .3), rr(-.2, .3), 0)); q.pos.copy(q.p0); q.tn = node; q.dur = rr(.9, 1.3); q.t = 0;
+  q.onLand = () => {
+    const near = nodesNear(np(node), .07); for (const i of near) { impulse(i, out.clone().multiplyScalar(-.012 * q.d.str)); emit(i, 1.3 * q.d.str); }
+    if (m.kind === 'sheet') { q.state = 'walk'; q.walkNode = node; q.walkTo = node; q.flyT = rr(5, 11) / (1 + W.wind); q.onArrive = () => { q.flyT -= .5; const nb = W.adj[q.walkTo].filter(s => W.act[s] === 1).map(s => W.a[s] === q.walkTo ? W.b[s] : W.a[s]).filter(i => !W.pin[i]); if (q.flyT < 0 && !q.venom) { q.state = 'escape'; q.t = 0; q.vel.set(rr(-.5, .5), 1, rr(-.3, .3)); log('Flew off', 'Sheet webs are not sticky; prey can walk away or take flight.'); return; } q.walkNode = q.walkTo; if (nb.length) q.walkTo = pick(nb); }; log(INSECTS[kind].name + ' lands', 'On a dry sheet it can keep walking.'); }
+    else { q.attach(np(node)); q.q.copy(q.g.quaternion); q.spinRate = 0; q.axis = V3(0, 0, 1); log(INSECTS[kind].name + ' caught', m.kind === 'cobweb' ? 'Tangled in the scaffold: the overhead catch.' : (SP.glue ? 'Glue droplets on the capture spiral hold it.' : 'Snagged in the dry cribellate fibres.')); }
+  };
+  q.onEscape = () => log('Escaped', kind === 'moth' ? 'It left a puff of scales stuck to the web and flew off. Moths can shed scales to slip free.' : 'It pulled free before she secured it. Wind slows the spider and lets flies escape sooner.');
+  return q;
+}
+/* ================= screen helpers ================= */
+function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, z: p.z }; }
+function screenNode(x, y, maxPx = 44) {
+  let best = -1, bd = maxPx * maxPx; const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const e = vp.elements;
+  for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.pin[i] || !liveSegs(i)) continue; const px = W.pos[i * 3], py = W.pos[i * 3 + 1], pz = W.pos[i * 3 + 2]; const w = e[3] * px + e[7] * py + e[11] * pz + e[15]; if (w <= 0) continue; const sx = ((e[0] * px + e[4] * py + e[8] * pz + e[12]) / w + 1) / 2 * innerWidth, sy = (1 - (e[1] * px + e[5] * py + e[9] * pz + e[13]) / w) / 2 * innerHeight; const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function segX(ax, ay, bx, by, cx, cy, dx, dy) { const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return false; const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1; }
+function cutAlong(x0, y0, x1, y1) {
+  let n = 0; const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const e = vp.elements;
+  const sc = i => { const px = W.pos[i * 3], py = W.pos[i * 3 + 1], pz = W.pos[i * 3 + 2]; const w = e[3] * px + e[7] * py + e[11] * pz + e[15]; return [((e[0] * px + e[4] * py + e[8] * pz + e[12]) / w + 1) / 2 * innerWidth, (1 - (e[1] * px + e[5] * py + e[9] * pz + e[13]) / w) / 2 * innerHeight, w]; };
+  for (let s = 0; s < W.M; s++) { if (W.act[s] !== 1) continue; const A = sc(W.a[s]), B = sc(W.b[s]); if (A[2] <= 0 || B[2] <= 0) continue; if (segX(A[0], A[1], B[0], B[1], x0, y0, x1, y1)) { registerCut(s); cutSeg(s); n++; } }
+  if (n) { pluckSound(.5); if (AI.kind === 'feed' && AI.feeding) { } }
+  return n;
+}
+function pluckAt(node, strength = 1) { emit(node, .9 * strength); const n = (WEB.meta.normal || V3(0, 0, 1)).clone(); impulse(node, n.multiplyScalar(.02 * strength).add(V3(gauss(), gauss(), gauss()).multiplyScalar(.004 * strength))); for (const s of W.adj[node]) if (W.act[s] === 1) { const o = W.a[s] === node ? W.b[s] : W.a[s]; impulse(o, n.clone().multiplyScalar(.008 * strength)); } pluckSound(strength); }
+
+/* ================= pointer interaction ================= */
+let down = null, trail = [];
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY }; if (S.tool === 'tear' && e.button === 0) { controls.enabled = false; canvas.setPointerCapture(e.pointerId); } }, { capture: true });
+canvas.addEventListener('pointermove', e => {
+  if (!down || S.tool !== 'tear' || controls.enabled) return;
+  cutAlong(down.lx, down.ly, e.clientX, e.clientY); trail.push({ x: e.clientX, y: e.clientY, t: performance.now() }); down.lx = e.clientX; down.ly = e.clientY;
+});
+addEventListener('pointerup', e => {
+  if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; const wasTear = S.tool === 'tear' && !controls.enabled; controls.enabled = true;
+  if (!wasTear && moved < 7 && dt < 450 && e.target === canvas) tap(e.clientX, e.clientY); down = null;
+});
+function tap(x, y) {
+  initAudio();
+  if (S.tool === 'touch') { const n = screenNode(x, y); if (n < 0) { toast('Touch closer to a thread.'); return; } pluckAt(n, 1.2); }
+  else if (S.tool === 'feed') { if (S.prey === 'beetle' && WEB.meta.kind === 'cobweb') { spawnPrey('beetle', -1, { x, y }); return; } const n = screenNode(x, y, 80); if (n < 0) { toast('Tap on the web to drop it there.'); return; } spawnPrey(S.prey, n, { x, y }); }
+  else if (S.tool === 'tear') toast('Drag across threads to tear them.');
+}
+const trailCv = document.createElement('canvas'); trailCv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2'; document.body.appendChild(trailCv); const tctx = trailCv.getContext('2d');
+function drawOverlay() {
+  if (trailCv.width !== innerWidth) { trailCv.width = innerWidth; trailCv.height = innerHeight; } tctx.clearRect(0, 0, innerWidth, innerHeight);
+  const now = performance.now(); trail = trail.filter(p => now - p.t < 380);
+  if (trail.length > 1) { tctx.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { const a = 1 - (now - trail[i].t) / 380; tctx.strokeStyle = `rgba(255,150,110,${a * .8})`; tctx.lineWidth = 3 * a + .5; tctx.beginPath(); tctx.moveTo(trail[i - 1].x, trail[i - 1].y); tctx.lineTo(trail[i].x, trail[i].y); tctx.stroke(); } }
+  if (HANDS.on) drawHands();
+}
+
+/* ================= hands (MediaPipe, same setup as Air Strings) ================= */
+const HANDS = { on: false, lm: null, video: null, res: null, st: {}, grab: null, lastT: 0, cool: 0 };
+async function startHands() {
+  const b = $('#handsBtn');
+  if (HANDS.on) { stopHands(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('The camera needs an https page. Hand control works on the live site.', 5000); return; }
+  b.textContent = 'Starting camera…';
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false }); }
+  catch (e) { b.textContent = 'Hands'; const msg = { NotAllowedError: 'Camera blocked. In this preview the camera is not allowed; on the live site, allow camera access and try again.', NotFoundError: 'No camera found.', NotReadableError: 'The camera is in use by another app.' }[e.name] || 'Camera unavailable here. Hand control works on the live site.'; toast(msg, 6000); return; }
+  const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = stream; v.className = 'camthumb'; document.body.appendChild(v); await v.play(); HANDS.video = v;
+  b.textContent = 'Loading hand tracking…';
+  try {
+    const mp = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+    const fs = await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = d => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 });
+    try { HANDS.lm = await mp.HandLandmarker.createFromOptions(fs, opts('GPU')); } catch (e) { HANDS.lm = await mp.HandLandmarker.createFromOptions(fs, opts('CPU')); }
+  } catch (e) { toast('Hand tracking failed to load. Check your connection.', 5000); stopHands(); return; }
+  HANDS.on = true; b.setAttribute('aria-pressed', 'true'); b.textContent = 'Hands on';
+  toast('Point a finger to touch the web · fist then open hand to drop a fly · two fists pulling apart to tear', 7000);
+}
+function stopHands() { HANDS.on = false; if (HANDS.video) { HANDS.video.srcObject && HANDS.video.srcObject.getTracks().forEach(t => t.stop()); HANDS.video.remove(); HANDS.video = null; } releaseGrab(); const b = $('#handsBtn'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'Hands'; }
+const ext = (L, tip, pip) => Math.hypot(L[tip].x - L[0].x, L[tip].y - L[0].y) > Math.hypot(L[pip].x - L[0].x, L[pip].y - L[0].y) * 1.12;
+function handState(L) { const e = [ext(L, 8, 6), ext(L, 12, 10), ext(L, 16, 14), ext(L, 20, 18)]; const n = e.filter(Boolean).length; const palm = [0, 5, 9, 13, 17].reduce((a, i) => ({ x: a.x + L[i].x / 5, y: a.y + L[i].y / 5 }), { x: 0, y: 0 }); const scr = p => ({ x: (1 - p.x) * innerWidth, y: p.y * innerHeight }); return { fist: n === 0, open: n >= 3, point: e[0] && !e[1] && !e[2], palm: scr(palm), tip: scr(L[8]), L }; }
+function handsTick(dt) {
+  if (!HANDS.on || !HANDS.lm || !HANDS.video || HANDS.video.readyState < 2) return;
+  const now = performance.now(); if (now - HANDS.lastT < 30) return; HANDS.lastT = now;
+  let res; try { res = HANDS.lm.detectForVideo(HANDS.video, now); } catch (e) { return; }
+  HANDS.res = res; const hs = (res.landmarks || []).map(handState); HANDS.cool -= dt;
+  const keys = (res.handednesses || []).map((h, i) => (h[0] && h[0].categoryName) || 'h' + i);
+  hs.forEach((h, i) => {
+    const k = keys[i]; const st = HANDS.st[k] || (HANDS.st[k] = { fistT: 0, lastFist: -9, tip: null }); h.st = st;
+    if (h.fist) { st.fistT += dt; st.lastFist = now; } else st.fistT = 0;
+    if (h.point && !BUILD.on) { if (st.tip) { const v = Math.hypot(h.tip.x - st.tip.x, h.tip.y - st.tip.y); if (v > 4) { const n = screenNode(h.tip.x, h.tip.y, 26); if (n >= 0) pluckAt(n, Math.min(1.5, v / 25)); } } st.tip = { ...h.tip }; } else st.tip = null;
+    if (h.open && now - st.lastFist < 700 && st.armed && HANDS.cool <= 0 && hs.length === 1) { st.armed = false; HANDS.cool = 1; const n = screenNode(h.palm.x, h.palm.y, 110); if (n >= 0) { const kind = (S.prey === 'beetle' && WEB.meta.kind === 'cobweb') ? 'beetle' : S.prey; spawnPrey(kind, n, h.palm); } }
+    if (h.fist && st.fistT > .18) st.armed = true;
+  });
+  if (hs.length === 2 && hs[0].fist && hs[1].fist && !BUILD.on) {
+    const d = Math.hypot(hs[0].palm.x - hs[1].palm.x, hs[0].palm.y - hs[1].palm.y);
+    if (!HANDS.grab) { const g = hs.map(h => screenNode(h.palm.x, h.palm.y, 120)); if (g[0] >= 0 && g[1] >= 0 && g[0] !== g[1]) { HANDS.grab = { nodes: g, d0: d, z: g.map(n => toScreen(np(n)).z) }; g.forEach(n => W.hold[n] = 1); hs.forEach(h => h.st.armed = false); } }
+    if (HANDS.grab) { const G = HANDS.grab; G.nodes.forEach((n, i) => { const p = V3((hs[i].palm.x / innerWidth) * 2 - 1, -(hs[i].palm.y / innerHeight) * 2 + 1, G.z[i]).unproject(camera); const c = np(n); c.lerp(p, .5); W.pos.set([c.x, c.y, c.z], n * 3); });
+      if (d > G.d0 * 1.28 && d > 90) { const mx = (hs[0].palm.x + hs[1].palm.x) / 2, my = (hs[0].palm.y + hs[1].palm.y) / 2, dx = hs[1].palm.x - hs[0].palm.x, dy = hs[1].palm.y - hs[0].palm.y; const nx = -dy / d, ny = dx / d, h = Math.min(160, d * .45); const n = cutAlong(mx - nx * h, my - ny * h, mx + nx * h, my + ny * h); trail.push({ x: mx - nx * h, y: my - ny * h, t: performance.now() }, { x: mx + nx * h, y: my + ny * h, t: performance.now() }); if (n) toast('Torn!'); releaseGrab(); } }
+  } else releaseGrab();
+}
+function releaseGrab() { if (!HANDS.grab) return; HANDS.grab.nodes.forEach(n => { if (!(AI.hold && WEB && (n === WEB.meta.H || n === WEB.meta.H2))) W.hold[n] = 0; }); HANDS.grab = null; }
+const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+function drawHands() {
+  const res = HANDS.res; if (!res || !res.landmarks) return; tctx.lineWidth = 1.4;
+  for (const L of res.landmarks) { const h = handState(L); const P = L.map(p => [(1 - p.x) * innerWidth, p.y * innerHeight]);
+    tctx.strokeStyle = h.fist ? 'rgba(255,150,110,.7)' : 'rgba(243,214,142,.55)'; tctx.beginPath(); for (const [a, b] of BONES) { tctx.moveTo(...P[a]); tctx.lineTo(...P[b]); } tctx.stroke();
+    tctx.fillStyle = 'rgba(255,248,220,.8)'; for (const p of P) { tctx.beginPath(); tctx.arc(p[0], p[1], 2.2, 0, 7); tctx.fill(); }
+    if (h.point) { tctx.fillStyle = 'rgba(255,240,190,.9)'; tctx.beginPath(); tctx.arc(h.tip.x, h.tip.y, 8, 0, 7); tctx.fill(); } }
+}
+
+/* ================= sound ================= */
+let AC = null, master, buzzOsc, buzzGain, windGain;
+function initAudio() {
+  if (AC || !S.sound) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = AC.createGain(); master.gain.value = .6; master.connect(AC.destination);
+  const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; }
+  const ws = AC.createBufferSource(); ws.buffer = buf; ws.loop = true; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 450; windGain = AC.createGain(); windGain.gain.value = 0; ws.connect(lp).connect(windGain).connect(master); ws.start();
+  buzzOsc = AC.createOscillator(); buzzOsc.type = 'sawtooth'; buzzOsc.frequency.value = 170; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 1.1; buzzGain = AC.createGain(); buzzGain.gain.value = 0; buzzOsc.connect(bp).connect(buzzGain).connect(master); buzzOsc.start();
+}
+function pluckSound(k) { if (!S.sound || !AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = rr(240, 420); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05 + .2 * Math.min(1, k), t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + .7); o.connect(g).connect(master); o.start(t); o.stop(t + .75); }
+function audioTick() {
+  if (!AC) return; const on = S.sound ? 1 : 0, t = AC.currentTime; windGain.gain.setTargetAtTime(on * W.wind * .14, t, .3);
+  let bz = 0, f = 170; for (const q of insects) { if (!q.d.buzz) continue; const v = (q.state === 'fly' || q.state === 'escape') ? .7 : (q.state === 'stuck' || q.state === 'lifted') ? q.struggle : 0; if (v > bz) { bz = v; f = q.d.buzz; } }
+  buzzGain.gain.setTargetAtTime(on * bz * .07 * S.slow, t, .04); buzzOsc.frequency.setTargetAtTime(f * S.slow * (1 + .04 * Math.sin(W.time * 31)), t, .04);
+}
+
+/* ================= field guide ================= */
+const GUIDE = {
+  araneus: { web: 'A vertical orb: frame, around 25-30 spokes, a hub, and a sticky capture spiral that extends further below the hub than above it.', build: ['Starts among irregular supports. Early threads converge at a provisional hub; the upper bridge becomes the first frame thread.', 'Frame and spoke construction overlap, and the hub shifts as the structure develops.', 'A widely spaced temporary spiral goes out from the hub; then she reverses and lays the sticky spiral inward, removing the temporary one as she goes.'], prey: ['Waits head-down at the hub. In fruit-fly trials: an orienting turn, tugs on the spokes, then a dash.', 'Wind slowed spiders running to trapped flies, and the flies escaped sooner. Turn the wind up and watch.'], repair: ['Cut an anchor (drag across one of the lines out to the twigs): the sector sags. Some spiders respond at once; others wait up to about 1,000 seconds. She faces the sector, tugs threads, and adds frame silk, sometimes a new anchor. Much of the catching area reopens, with a hole still visible.', 'Cut only capture spiral: in experiments this did not trigger the same repair. The hole stays.'], src: [['Zschokke, early orb construction', 'https://european-arachnology.org/esa/wp-content/uploads/2015/08/523-541_Zschokke.pdf'], ['Peters, construction sequence', 'https://www.drpeterwitt.com/wp-content/uploads/1970-AnimalBehaviourOrbWeb-SML.pdf'], ['Prey response, J Exp Biol', 'https://doi.org/10.1242/jeb.234070'], ['Wind and prey capture', 'https://pubmed.ncbi.nlm.nih.gov/21993581/'], ['Tew, Adamson & Hesselberg, repair', 'https://doi.org/10.1016/j.anbehav.2015.02.016'], ['Comparison of damage treatments', 'https://doi.org/10.1636/JoA-S-21-008']] },
+  uloborus: { web: 'A roughly horizontal orb. No glue: the capture thread is cribellate silk, a mat of extremely fine dry fibres combed out by a row of bristles on the hind legs.', build: ['Explores and lays an irregular preliminary web; early lines can be replaced.', 'Frame and spokes, then a temporary spiral, then the cribellate capture spiral.', 'A tracking study found recognisable sequences of leg actions in each phase, with both typical and atypical progressions.'], prey: ['Orients along the spoke carrying the strongest vibration. When the signal weakens she often crouches or shakes the web.', 'The fly tends to freeze while she moves and struggle while she is still, so both animals set the timing of the approach.', 'Uloborids have no venom glands. Restraint is all silk: extensive wrapping.'], repair: ['Small hole: one or more dry lines between surviving structural threads.', 'Damaged frame: tightened with additional strands.', 'Destroyed sector (cut several spokes): she supports the edges first; full replacement of spokes and capture silk waits for her early-morning building period. The rest of the orb stays usable.'], src: [['Corver et al., construction tracking', 'https://doi.org/10.1016/j.cub.2021.09.030'], ['Eberhard 1972, construction and repair', 'https://stri-apps.si.edu/docs/publications/pdfs/1972_Eberhard_%20JZool_The_web_Uloborus_diversus_1.pdf'], ['Hung et al., prey response', 'https://doi.org/10.1371/journal.pcbi.1014802'], ['Uloborid prey wrapping', 'https://stri-apps.si.edu/docs/publications/pdfs/2006_uloborid_wrapping_Naturwiss.pdf']] },
+  hyptiotes: { web: 'Four spokes in a triangle crossed by dry cribellate capture threads. A single trap line runs from the apex to the spider, who holds it in front and an anchor line behind.', build: ['In one directly observed build: two spokes first, then the frame, then the other two spokes, then a temporary spiral. That is a sample size of one.', 'Hatchlings begin building triangles at their third instar; adult males stop building capture webs.'], prey: ['She hauls backward in several strokes to tension the web. On release, spider and web jump forward about 2-3 cm. She stops abruptly; the silk keeps moving and folds around the fly. Up to four more capture threads touched the prey in experiments.', 'She can tighten and release again. Try slow motion.'], repair: ['Releasing her grip leaves the anchor available for reloading. Cutting the anchor removes the load path, so launching is disabled until tension is restored. That is a mechanical inference; no post-cut repair sequence is documented, so the repair shown is an approximation.'], src: [['Eberhard, early construction (JoA 18)', 'https://www.americanarachnology.org/journal-joa/joa-all-volumes/detail/article/download/JoA_v18_p205.pdf/'], ['Opell, development and geometry (JoA 10)', 'https://www.americanarachnology.org/journal-joa/joa-all-articles/article/download/JoA_v10_p185.pdf/'], ['Han et al., high-speed capture', 'https://doi.org/10.1073/pnas.1821419116']] },
+  parasteatoda: { web: 'A three-dimensional cobweb under cover: a firmly anchored upper scaffold and tangle, with gumfoot lines running down to the floor, sticky near the bottom.', build: ['Gumfoot construction is the most reproducible move: along a support, attach a dragline, drop to the floor, walk about one body length, anchor, then turn and climb back, doubling the line.'], prey: ['A crawling insect touches the sticky base. The weak floor attachment peels loose and tension from above hoists the prey. The upper scaffold, more strongly attached, stays put.', 'Flying insects can also tangle in the scaffold overhead: a second way to catch prey.', 'Comb-footed spiders use their hind legs to apply sticky silk to prey.'], repair: ['A released gumfoot is a successful trap. New gumfoots are spun in later bouts. No specific delay between damage and replacement was established in the sources.'], src: [['Benjamin & Zschokke 2003', 'https://www2.gwu.edu/~spiders/content/people/Benjamin%20%26%20Zschokke%202003.pdf'], ['Gumfoot attachment mechanics', 'https://doi.org/10.1038/ncomms2099'], ['Barrantes & Eberhard 2007, wrapping', 'https://stri-apps.si.edu/docs/publications/pdfs/09_2007_Barrantes_Eberhard_J_Nat_Hist.pdf'], ['House spider fact sheet', 'https://webdoc.agsci.colostate.edu/bspm/InsectInformation/FactSheets/AHouseSpider.pdf']] },
+  agelenopsis: { web: 'A flat, non-sticky sheet running back into a sheltered funnel, with strands above that knock flying insects down onto it.', build: ['Silk is added over time. In a lab study spiders could already catch prey within an hour, when the web was a few barely visible threads.'], prey: ['She waits in the funnel, runs onto the sheet, and bites if she gets there in time.', 'High-speed recordings: an average of 2.2 stops per run (SD 1.6), mean maximum approach speed 37 body lengths per second (SD 15). Prey may keep walking or fly off. Lab figures from a meeting abstract.'], repair: ['Continued addition of silk is documented, but no reaction time or patching route for a fresh tear. Here the hole stays and new sheet silk is laid over it in a later bout: an approximation.'], src: [['Spagna & Lewin, SICB abstract', 'https://sicb.org/abstracts/minimum-requirements-for-an-effective-web-in-the-grass-spider-agelenopsis-pennsylvanica/'], ['Grass spider genus account', 'https://www.bugguide.net/node/view/2001']] }
+};
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function openGuide() {
+  const g = GUIDE[S.sp], sp = SP; const ul = a => '<ul>' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  $('#guideBody').innerHTML = `<h2 id="gTitle">${esc(sp.name)}</h2><p class="sci">${esc(sp.sci)} · ${esc(sp.fam)}</p><p>${esc(g.web)}</p><h4>How she builds</h4>${ul(g.build)}<h4>When something lands</h4>${ul(g.prey)}<h4>When the web breaks</h4>${ul(g.repair)}<h4>Try this</h4><ul><li>Silk types view colours each thread by the gland it comes from.</li><li>Vibration view shows what she feels. Her brain gets only the vibration under her own feet, never the insect's position.</li><li>Slow motion slows everything, physics included.</li></ul><h4>Sources</h4><ul>${g.src.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--silk)">${esc(t)}</a></li>`).join('')}</ul><p class="caveat">Behaviour is modelled on the studies above and compressed in time; spiders here are drawn larger than life relative to their webs. Where the sources are silent, the app says so and labels its approximation. Research compiled with ChatGPT; built by James Keith Harwood II with Claude as a partner.</p>`;
+  $('#guide').hidden = false; $('#guideClose').focus();
+}
+
+/* ================= controls ================= */
+function segButtons(el, items, cur, on) { el.innerHTML = items.map(([v, l]) => `<button data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); on(b.dataset.v); }; }
+function renderPrey() { const list = SP.prey; if (!list.includes(S.prey)) S.prey = list[0]; segButtons($('#preyChips'), list.map(k => [k, INSECTS[k].name]), S.prey, v => { S.prey = v; setTool('feed'); }); }
+function setTool(t) { S.tool = t; $('#toolSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === t)); canvas.style.cursor = t === 'tear' ? 'crosshair' : t === 'feed' ? 'cell' : 'pointer'; }
+$('#species').innerHTML = Object.entries(SPECIES).map(([id, s]) => `<button class="sp" data-id="${id}" aria-current="false">${ICONS[s.icon]}<span><b>${s.name}</b><i>${s.sci}</i></span></button>`).join('');
+$('#species').onclick = e => { const b = e.target.closest('.sp'); if (b && b.dataset.id !== S.sp) loadSpecies(b.dataset.id, true); };
+segButtons($('#toolSeg'), [['touch', 'Touch'], ['feed', 'Feed'], ['tear', 'Tear']], S.tool, setTool);
+segButtons($('#viewSeg'), [['0', 'Natural'], ['1', 'Silk types'], ['2', 'Vibration']], '0', v => { S.view = +v; silkMat.uniforms.uView.value = S.view; dropMat.uniforms.uView.value = S.view; $('#legend').hidden = S.view !== 1; });
+$('#legend').innerHTML = GLAND.map(g => `<span><em style="background:${g.col}"></em>${g.name}</span>`).join('');
+segButtons($('#qualSeg'), [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']], QUALITY, v => { QUALITY = v; store('quality', v); applyQuality(); });
+$('#wind').oninput = e => { W.wind = +e.target.value; $('#windOut').textContent = W.wind.toFixed(2); };
+$('#speed').oninput = e => { S.speed = +e.target.value; $('#speedOut').textContent = S.speed + '×'; };
+$('#slow').oninput = e => { S.slow = +e.target.value; $('#slowOut').textContent = S.slow >= .99 ? 'Real time' : S.slow.toFixed(2) + '×'; };
+$('#dewTog').setAttribute('aria-pressed', DEW); $('#dewTog').onclick = () => { DEW = !DEW; store('dew', DEW ? '1' : '0'); $('#dewTog').setAttribute('aria-pressed', DEW); };
+$('#buildBtn').onclick = () => startBuild(); $('#instantBtn').onclick = () => instantWeb(); $('#skipBtn').onclick = () => skipStage();
+$('#guideBtn').onclick = openGuide; $('#guideClose').onclick = () => $('#guide').hidden = true; $('#guide').onclick = e => { if (e.target.id === 'guide') $('#guide').hidden = true; };
+$('#soundBtn').onclick = () => { S.sound = !S.sound; $('#soundBtn').setAttribute('aria-pressed', S.sound); $('#soundBtn').textContent = S.sound ? 'Sound on' : 'Sound off'; initAudio(); if (AC && AC.state === 'suspended') AC.resume(); };
+$('#handsBtn').onclick = () => startHands();
+$('#panelBtn').onclick = () => { const p = $('#panel'); p.classList.toggle('open'); $('#panelBtn').setAttribute('aria-expanded', p.classList.contains('open')); };
+$('#logHead').onclick = () => $('#logBox').classList.toggle('closed');
+if (innerWidth < 820) $('#logBox').classList.add('closed');
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') $('#guide').hidden = true; if (e.key === '1') setTool('touch'); if (e.key === '2') setTool('feed'); if (e.key === '3') setTool('tear'); if (e.key === ' ' && document.activeElement === canvas) { e.preventDefault(); S.slow = S.slow < 1 ? 1 : .2; $('#slow').value = S.slow; $('#slow').oninput({ target: $('#slow') }); } });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (SPECIES[id] && id !== S.sp) loadSpecies(id, true); });
+
+/* ================= main loop ================= */
+let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0, slowT = 0, started = false;
+function simStep(rdt) {
+  const dt = rdt * S.slow;
+  W.time += dt; S.clock += dt;
+  if (BUILD.on) buildTick(dt);
+  aiTick(dt); handsTick(rdt);
+  gripUpdate();
+  acc += dt; let steps = 0; while (acc >= 1 / 60 && steps < 3) { physics(1 / 60); acc -= 1 / 60; steps++; } if (steps === 3) acc = 0;
+  const moving = BUILD.on ? BUILD.cur && BUILD.cur.phase !== 'float' : !!spider.pushed; spider.pushed = false;
+  if (spider.pos.y < -3 || !isFinite(spider.pos.y)) { toRest(true); AI.task = null; AI.kind = 'idle'; }
+  spider.moving = !!moving; spider.update(Math.max(dt, 1e-4), !!moving);
+  for (const q of insects) q.update(dt, !!moving);
+  insects = insects.filter(q => q.state !== 'gone');
+  updateHeld();
+  for (const d of dust) { d.p.addScaledVector(d.v, dt); d.v.y -= dt * .05; d.life -= dt; if (d.life > 0) tempLine(d.p, d.p.clone().add(V3(.002, .002, 0)), T.SHEET, 2, Math.min(1, d.life)); }
+  for (let i = dust.length - 1; i >= 0; i--) if (dust[i].life <= 0) dust.splice(i, 1);
+}
+function frame(now) {
+  const rdt = clamp((now - last) / 1000, 0, .05); last = now;
+  simStep(rdt);
+  updateRender(); controls.update();
+  silkMat.uniforms.uCam.value.copy(camera.position);
+  dropMat.uniforms.uLV.value.copy(LIGHT.sunDir).transformDirection(camera.matrixWorldInverse);
+  finish.uniforms.uTime.value = now / 1000;
+  audioTick(); drawOverlay();
+  composer.render();
+  fpsN++; fpsT += rdt; if (fpsT > 1) { const f = fpsN / fpsT; $('#fps').textContent = Math.round(f) + ' fps · ' + (BUILD.on ? 'building' : AI.kind); if (QUALITY === 'auto' && f < 28 && DPR > 1) { slowT++; if (slowT > 2) { DPR = 1; resize(); } } fpsN = 0; fpsT = 0; }
+  if (!started) { started = true; const l = $('#loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 900); }
+  requestAnimationFrame(frame);
+}
+applyQuality();
+const startSp = SPECIES[location.hash.slice(1)] ? location.hash.slice(1) : (SPECIES[store('sp')] ? store('sp') : 'araneus');
+W.wind = .25; setTool('feed');
+loadSpecies(startSp, true);
+requestAnimationFrame(frame);
+window.silk = { dbg: () => { const f = footVib(); let mx = 0; for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) mx = Math.max(mx, W.sig[i]); return { noise: AI.noise.toFixed(3), thr: thr().toFixed(3), foot: f.v.toFixed(3), max: mx.toFixed(3), still: (AI.still || 0).toFixed(2), vel: spider.vel.toFixed(3), kind: AI.kind, feet: spider.legs.map(l => l.node) }; }, fast: n => { for (let i = 0; i < n; i++) simStep(1 / 30); }, log: () => [...document.querySelectorAll('#log li')].map(l => l.textContent).reverse(), S, W, AI, BUILD, get spider() { return spider; }, get insects() { return insects; }, get web() { return WEB; }, loadSpecies, instantWeb, startBuild, spawnPrey, cutAlong, toScreen, screenNode, np, setTool, skipStage };
+}
+</script></body></html>
