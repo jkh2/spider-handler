@@ -782,7 +782,7 @@ function physics(dt) {
 function segVib(s) { return Math.min(1, Math.max((W.vib[W.a[s]] + W.vib[W.b[s]]) * .5 * .8, (W.sig[W.a[s]] + W.sig[W.b[s]]) * .5)); }
 /* Silk carries vibration along a thread with very little loss (far faster than the solver can show), so the
    signal a spider feels is propagated separately: well along spokes and frame, worse across spiral and sheet. */
-const SIG_ATT = [.985, .985, .9, .86, .86, .9, .985, .93, .97, .5, .975, .985];
+const SIG_ATT = [.985, .985, .9, .86, .86, .935, .985, .93, .97, .5, .975, .985];
 function emit(i, v) { if (i >= 0 && v > W.sig[i]) W.sig[i] = v; }
 function propagateSig() {
   const sig = W.sig, A = W.a, B = W.b, ACT = W.act, TY = W.typ;
@@ -1120,7 +1120,7 @@ class Insect {
       const tgt = this.walkTo >= 0 ? np(this.walkTo, _v2) : this.walkP;
       const dir = tgt.clone().sub(this.pos); const dl = dir.length(); const spd = (d.crawler ? .09 : .07) * ((d.freezes && spiderMoving) ? .05 : 1);
       if (dl > 1e-4) { this.pos.addScaledVector(dir, Math.min(1, spd * dt / dl)); dir.y = 0; if (dir.lengthSq() > 1e-8) this.g.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir.normalize()), .15); }
-      if (this.walkNode >= 0 && W.st[this.walkNode]) { force(this.walkNode, 0, -25 * d.str, 0); emit(this.walkNode, ((d.freezes && spiderMoving) ? .05 : .55) * d.str * (.6 + .4 * Math.sin(this.t * 17))); }
+      if (this.walkNode >= 0 && W.st[this.walkNode]) { force(this.walkNode, 0, -25 * d.str, 0); emit(this.walkNode, ((d.freezes && spiderMoving) ? .08 : 1.05) * d.str * (.7 + .3 * Math.sin(this.t * 17))); }
       if (dl < .01) this.onArrive && this.onArrive(this);
     } else if (this.state === 'carried') { this.g.visible = true; }
     else if (this.state === 'escape') { this.pos.addScaledVector(this.vel, dt); this.vel.y += dt * .2; flap(1.1, 90); if (this.t > 2.5) this.remove(); }
@@ -1270,7 +1270,7 @@ function runStep(c, budget, rdt) {
 function footVib() { let m = 0, node = -1; for (const l of spider.legs) if (l.node >= 0 && W.st[l.node] && !l.step) { if (W.sig[l.node] > m) { m = W.sig[l.node]; node = l.node; } } return { v: m, node }; }
 function vibSource(excl) {
   let best = -1, bv = 0; const ex2 = excl * excl; let sum = 0, n = 0;
-  for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.pin[i]) continue; const v = W.sig[i]; sum += v; n++; const dx = W.pos[i * 3] - spider.pos.x, dy = W.pos[i * 3 + 1] - spider.pos.y, dz = W.pos[i * 3 + 2] - spider.pos.z; if (dx * dx + dy * dy + dz * dz < ex2) continue; if (v > bv) { bv = v; best = i; } }
+  for (let i = 0; i < W.N; i++) { if (!W.st[i] || W.pin[i]) continue; const v = W.sig[i]; sum += W.vib[i] * .3; n++; const dx = W.pos[i * 3] - spider.pos.x, dy = W.pos[i * 3 + 1] - spider.pos.y, dz = W.pos[i * 3 + 2] - spider.pos.z; if (dx * dx + dy * dy + dz * dz < ex2) continue; if (v > bv) { bv = v; best = i; } }
   AI.noise = lerp(AI.noise, n ? sum / n : 0, .03);
   return { node: best, v: bv };
 }
@@ -1283,7 +1283,7 @@ function* goNode(n, speed, stopDist = 0, avoid = true) {
   spider.setPath(path); spider.face(null);
   while (!spider.arrived) { const dt = yield; spider.advance(speed * dt); if (stopDist && spider.pos.distanceTo(np(n)) < stopDist) { spider.setPath([]); spider.ride(n); break; } }
 }
-function preyNear(p, r) { let best = null, bd = r; for (const q of insects) { if (!['stuck', 'lifted', 'walk', 'crawl'].includes(q.state)) continue; const d = q.pos.distanceTo(p); if (d < bd) { bd = d; best = q; } } return best; }
+function preyNear(p, r) { let best = null, bd = r; for (const q of insects) { if (q.stored || !['stuck', 'lifted', 'walk', 'crawl'].includes(q.state)) continue; const d = q.pos.distanceTo(p); if (d < bd) { bd = d; best = q; } } return best; }
 function speedNow(base) { return base * (1 - SP.beh.windSlow * W.wind); }
 
 function* returnSeq() {
@@ -1379,7 +1379,7 @@ function* attackSeq(prey) {
     } else if (a === 'bite') {
       spider.face(prey.pos); log('Bite', B.venom ? 'A quick bite injects venom.' : ''); yield* act('bite', .38); if (B.venom) prey.venom = 1; if (B.dash && prey.d.wings) prey.state = 'stuck';
     } else if (a === 'wait') {
-      setNarr('Waiting for the venom', 'She holds back until the struggling stops.'); for (let t = 0; t < 4 && prey.E > .08;) { const dt = yield; t += dt; }
+      setNarr('Waiting for the venom', 'She holds on until the struggling stops.'); for (let t = 0; t < (B.dash ? 2 : 4) && prey.E > .08;) { const dt = yield; t += dt; }
     } else if (a === 'cut') {
       log('Cut free', 'She cuts the bundle out of the web.'); prey.nodes = []; prey.state = 'carried'; AI.held = prey; yield* waitT(.3);
     } else if (a === 'carry' || a === 'haul') {
@@ -1393,7 +1393,7 @@ function* attackSeq(prey) {
   }
 }
 function feedStart(prey) { AI.held = null; prey.state = 'held'; AI.feeding = prey; AI.feedT = 9; log('Feeding', 'Digestion takes hours; compressed here. Drop another fly and she will hang this one up for later.'); setNarr('Feeding', 'Fed. Drop another fly, or tear the web and watch what she does about it.'); AI.kind = 'feed'; AI.task = null; }
-function storeMeal() { const p = AI.feeding; if (!p) return; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [nearestNode(p.pos, .3)].filter(i => i >= 0); AI.feeding = null; log('Saved for later', 'She hangs the wrapped meal in the web and goes after the new one.'); }
+function storeMeal() { const p = AI.feeding; if (!p) return; p.stored = true; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [nearestNode(p.pos, .3)].filter(i => i >= 0); AI.feeding = null; if (SP.beh.dash) log('Meal on hold', 'She drops the half-eaten fly in the funnel and runs out for the new one.'); else log('Saved for later', 'She hangs the wrapped meal in the web and goes after the new one.'); }
 
 /* ================= defence: what she does when you touch her ================= */
 const DEFENSE = {
@@ -1531,13 +1531,13 @@ function aiTick(dt) {
   const busy = AI.kind === 'hunt' || AI.kind === 'defend';
   if (!busy && !AI.held && AI.cool <= 0 && !(SP.beh.launch && !AI.hold && AI.kind === 'return')) {
     AI.still = !spider.moving ? (AI.still || 0) + dt : 0; const quiet = AI.still > .8; const fv = footVib(); const src = vibSource(spider.BL * 2);
-    const sensed = quiet && fv.v > thr() && src.node >= 0 && src.v > thr() * 1.1 && (AI.kind !== 'feed' || src.v > thr() * 1.6);
+    const sensed = quiet && fv.v > thr() && src.node >= 0 && src.v > thr() * 1.1 && (AI.kind !== 'feed' || src.v > thr() * 1.15);
     const launcher = SP.beh.launch && AI.hold && quiet && src.node >= 0 && src.v > thr() * 2 && np(src.node).x > WEB.meta.center.x - .45;
     if (sensed || launcher) { if (AI.feeding) storeMeal(); if (AI.kind === 'repair' && AI.rep) { if (W.growing >= 0) { activate(W.growing); W.growing = -1; } AI.pend.unshift({ type: 'repair', at: S.clock + 8, rep: AI.rep }); log('Repair interrupted', 'Prey comes first; she will come back to it.'); } startTask('hunt', huntSeq(src)); AI.cool = 1.5; }
   }
   if (!AI.task && AI.kind !== 'feed' && AI.pend.length && (AI.pend[0].at || 0) <= S.clock) { const j = AI.pend.shift(); AI.rep = j.rep; startTask('repair', repairSeq(j.rep)); }
   if (AI.task) { const g = AI.task; const r = g.next(dt); if (r.done && AI.task === g) { AI.task = null; if (AI.kind !== 'feed') AI.kind = 'idle'; } }
-  if (AI.feeding) { AI.feedT -= dt; if (AI.feedT <= 0) { const p = AI.feeding; AI.feeding = null; p.state = 'husk'; p.vel.set(rr(-.1, .1), .1, rr(-.1, .1)); log('Done feeding', 'She drops the drained husk.'); AI.kind = 'idle'; if (AI.pend.length === 0) { const [t, x] = stageInfo('wait'); setNarr(t, x); } } }
+  if (AI.feeding) { AI.feedT -= dt; if (AI.feedT <= 0) { const p = AI.feeding; AI.feeding = null; p.state = 'husk'; p.vel.set(rr(-.1, .1), .1, rr(-.1, .1)); log('Done feeding', 'She drops the drained husk.'); AI.kind = 'idle'; const saved = insects.find(q => q.stored && q.state === 'stuck' && q.pos.distanceTo(spider.pos) < spider.BL * 4); if (saved) { saved.stored = false; saved.nodes = []; log('Back to the saved meal', 'She picks up the one she set aside earlier.'); feedStart(saved); } if (AI.pend.length === 0) { const [t, x] = stageInfo('wait'); setNarr(t, x); } } }
 }
 function updateHeld() {
   if (spider.dropping && AI.dropAtt >= 0) tempLine(np(AI.dropAtt), spider.spinneret(), T.FRAME, 1.3); else if (AI.dropAtt >= 0 && W.st[AI.dropAtt]) tempLine(np(AI.dropAtt), spider.spinneret(), T.FRAME, 1.3);
