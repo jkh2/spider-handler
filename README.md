@@ -29,6 +29,7 @@ The spider is never told where the insect is. Her controller only reads the vibr
 - **Hands**: with a camera on an https page, point a finger to jiggle the web (or poke the spider), make a fist and then open your hand to drop a fly, and pull two fists apart to tear the web. The camera preview floats in its own small window: drag it anywhere, use ⤢ to change its size, × to hide it (hand tracking keeps running), and **Show camera** to bring it back. It remembers where you put it. Uses MediaPipe hand tracking, the same setup as Sentinel Air Strings.
 - **Views**: Natural, Silk types (each thread coloured by the silk gland it comes from), Vibration (what she feels).
 - **Time**: slow motion for everything, physics included. Space bar toggles it.
+- **Hide menus** (or press H): fades out every panel for a clean, documentary view, good for watching or recording clips. Everything still works while hidden; move the mouse or touch the screen to find the faint Show menus button.
 - **Build speed**, **Instant web**, **Skip to next stage**, **Wind**, **Dew**, **Field guide** with sources for each species.
 
 ## About

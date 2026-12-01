@@ -102,6 +102,11 @@ input[type=range]{width:100%;accent-color:var(--silk);height:28px}
 .camwrap .bar button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(12,20,13,.75);font-size:15px;line-height:1;display:grid;place-items:center;padding:0}
 .camwrap .bar button:hover{border-color:var(--silk)}
 #camShowBtn[hidden]{display:none}
+.brand,.species,.panel,.narr,.log,.topbtns>.pill{transition:opacity .45s,visibility .45s}
+body.clean .brand,body.clean .species,body.clean .panel,body.clean .narr,body.clean .log,body.clean .topbtns>.pill:not(#uiBtn){opacity:0;visibility:hidden;pointer-events:none}
+body.clean #uiBtn{opacity:.85}
+body.clean.idle #uiBtn{opacity:.12}
+body.clean #trailCv{opacity:1}
 @media (max-width:820px){
  .brand{max-width:none;padding:8px 12px}.brand h1{font-size:19px}.brand p{display:none}
  .top{left:10px;right:10px;top:10px}
@@ -131,6 +136,7 @@ input[type=range]{width:100%;accent-color:var(--silk);height:28px}
   <button class="pill" id="guideBtn">Field guide</button>
   <button class="pill" id="soundBtn" aria-pressed="false">Sound off</button>
   <button class="pill mobonly" id="panelBtn" aria-expanded="false">Controls</button>
+  <button class="pill" id="uiBtn" aria-pressed="false" title="Hide or show all menus (H)">Hide menus</button>
  </div>
 </header>
 <nav class="species glass" id="species" aria-label="Species"></nav>
@@ -1761,10 +1767,15 @@ $('#buildBtn').onclick = () => startBuild(); $('#instantBtn').onclick = () => in
 $('#guideBtn').onclick = openGuide; $('#guideClose').onclick = () => $('#guide').hidden = true; $('#guide').onclick = e => { if (e.target.id === 'guide') $('#guide').hidden = true; };
 $('#soundBtn').onclick = () => { S.sound = !S.sound; $('#soundBtn').setAttribute('aria-pressed', S.sound); $('#soundBtn').textContent = S.sound ? 'Sound on' : 'Sound off'; initAudio(); if (AC && AC.state === 'suspended') AC.resume(); };
 $('#handsBtn').onclick = () => startHands();
+let idleT = 0;
+function setClean(on) { document.body.classList.toggle('clean', on); $('#uiBtn').textContent = on ? 'Show menus' : 'Hide menus'; $('#uiBtn').setAttribute('aria-pressed', on); $('#panel').classList.remove('open'); if (on) { toast('Menus hidden. Press H or tap Show menus to bring them back.', 2600); poke(); } else document.body.classList.remove('idle'); }
+function poke() { document.body.classList.remove('idle'); clearTimeout(idleT); if (document.body.classList.contains('clean')) idleT = setTimeout(() => document.body.classList.add('idle'), 2500); }
+$('#uiBtn').onclick = () => setClean(!document.body.classList.contains('clean'));
+addEventListener('pointermove', poke); addEventListener('pointerdown', poke);
 $('#panelBtn').onclick = () => { const p = $('#panel'); p.classList.toggle('open'); $('#panelBtn').setAttribute('aria-expanded', p.classList.contains('open')); };
 $('#logHead').onclick = () => $('#logBox').classList.toggle('closed');
 if (innerWidth < 820) $('#logBox').classList.add('closed');
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') $('#guide').hidden = true; if (e.key === '1') setTool('touch'); if (e.key === '2') setTool('feed'); if (e.key === '3') setTool('tear'); if (e.key === ' ' && document.activeElement === canvas) { e.preventDefault(); S.slow = S.slow < 1 ? 1 : .2; $('#slow').value = S.slow; $('#slow').oninput({ target: $('#slow') }); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') $('#guide').hidden = true; if (e.key === 'h' || e.key === 'H') setClean(!document.body.classList.contains('clean')); if (e.key === '1') setTool('touch'); if (e.key === '2') setTool('feed'); if (e.key === '3') setTool('tear'); if (e.key === ' ' && document.activeElement === canvas) { e.preventDefault(); S.slow = S.slow < 1 ? 1 : .2; $('#slow').value = S.slow; $('#slow').oninput({ target: $('#slow') }); } });
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (SPECIES[id] && id !== S.sp) loadSpecies(id, true); });
 
 /* ================= main loop ================= */
