@@ -46,4 +46,4 @@ Single-file app: everything is in `index.html`. three.js 0.170 and MediaPipe Tas
 
 ---
 
-Inspired by [X Post by three.js](https://x.com/threejs/status/2127535639482822958?a=KGg3gy2yLYyCUB-S3TQ&s=20)
+Inspired by [X Post by Adam Chernick](https://x.com/ajc_builds/status/2121655458914312436?a=vnTwHl6-Jv2mtwuXY40&s=20)
