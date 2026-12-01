@@ -33,7 +33,13 @@ The spider is never told where the insect is. Her controller only reads the vibr
 
 ## About
 
-Built by James Keith Harwood II with Claude as partner and collaborator. The research handoff on web building, prey capture and repair was compiled with ChatGPT; the field guide in the app lists the studies behind each behaviour, and labels the places where the sources were silent and the app approximates.
+## Credits
+
+- **James Keith Harwood II**: creator, vision and direction, testing, and the hand-control concept.
+- **Claude (Anthropic)**, partner and collaborator: design and code, including the three.js rendering, silk and dew shaders, web physics, the five species' building, hunting, repair and defence behaviours, the vibration-sensing spider brain, and hand tracking.
+- **ChatGPT Astra (OpenAI)**: spider research, compiling the studies on web building, prey capture and repair that the behaviours are based on.
+
+The field guide in the app lists the studies behind each behaviour, and labels the places where the sources were silent and the app approximates.
 
 Single-file app: everything is in `index.html`. three.js 0.170 and MediaPipe Tasks Vision 0.10.14 load from jsDelivr.
 
