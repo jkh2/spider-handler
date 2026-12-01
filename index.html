@@ -1010,7 +1010,7 @@ class Spider {
     const ac = this.act; let stepping = [0, 0]; for (const l of this.legs) if (l.step) stepping[l.grp]++;
     const stepDur = clamp(.11 / (1 + sp * 4), .025, .11), lift = this.BL * .22;
     for (const l of this.legs) {
-      if (l.step) { l.t += dt / stepDur; const tg = l.toNode >= 0 && W.st[l.toNode] ? np(l.toNode, _v2) : l.to; const k = Math.min(1, l.t); l.cur.lerpVectors(l.from, tg, smooth(k)).addScaledVector(this.up, Math.sin(Math.PI * k) * lift); if (l.t >= 1) { l.step = false; l.node = l.toNode; l.p.copy(tg); emit(l.node, .12); } }
+      if (l.step) { l.t += dt / stepDur; const tg = l.toNode >= 0 && W.st[l.toNode] ? np(l.toNode, _v2) : l.to; const k = Math.min(1, l.t); l.cur.lerpVectors(l.from, tg, smooth(k)).addScaledVector(this.up, Math.sin(Math.PI * k) * lift); if (l.t >= 1) { l.step = false; l.node = l.toNode; l.p.copy(tg); } }
       else { if (l.node >= 0 && W.st[l.node]) np(l.node, l.cur); else l.cur.copy(l.p); if (l.node >= 0 && W.st[l.node] && !W.hold[l.node]) force(l.node, -this.up.x * 3, -this.up.y * 3 - 2.5, -this.up.z * 3); }
       this.idealFoot(l, _v1);
       const thr = l.Lt * (moving ? .22 : .34);
@@ -1121,6 +1121,7 @@ class Insect {
       const dir = tgt.clone().sub(this.pos); const dl = dir.length(); const spd = (d.crawler ? .09 : .07) * ((d.freezes && spiderMoving) ? .05 : 1);
       if (dl > 1e-4) { this.pos.addScaledVector(dir, Math.min(1, spd * dt / dl)); dir.y = 0; if (dir.lengthSq() > 1e-8) this.g.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir.normalize()), .15); }
       if (this.walkNode >= 0 && W.st[this.walkNode]) { force(this.walkNode, 0, -25 * d.str, 0); emit(this.walkNode, ((d.freezes && spiderMoving) ? .08 : 1.05) * d.str * (.7 + .3 * Math.sin(this.t * 17))); }
+      if (this.flyT !== undefined && !(d.freezes && spiderMoving)) this.flyT -= dt;
       if (dl < .01) this.onArrive && this.onArrive(this);
     } else if (this.state === 'carried') { this.g.visible = true; }
     else if (this.state === 'escape') { this.pos.addScaledVector(this.vel, dt); this.vel.y += dt * .2; flap(1.1, 90); if (this.t > 2.5) this.remove(); }
@@ -1164,7 +1165,7 @@ function loadSpecies(id, build = true) {
 }
 function firstPos() { for (const st of WEB.steps) { if (st.op === 'float') return nh(st.a); if (st.op === 'lay') { const s = WEB.segs[st.s]; return nh(st.from ?? s.a); } } return V3(); }
 function startBuild() {
-  loadWeb(WEB); BUILD.on = true; BUILD.i = 0; BUILD.cur = null; BUILD.si = -1; AI.task = null; AI.hold = false;
+  loadWeb(WEB); BUILD.on = true; BUILD.paused = false; BUILD.i = 0; BUILD.cur = null; BUILD.si = -1; AI.task = null; AI.hold = false;
   insects.forEach(i => i.remove()); insects = [];
   spider.place(firstPos(), V3(1, 0, 0)); spider.pose = 'normal'; spider.holdMode = false; spider.restFace = null;
   $('#buildBtn').textContent = 'Restart build'; renderStagebar();
@@ -1173,7 +1174,7 @@ function applyStep(st) { if (st.op === 'lay') activate(st.s); else if (st.op ===
 function settle(n) { for (let i = 0; i < n; i++) physics(1 / 60); }
 function instantWeb() {
   AI.touches = []; AI.dropAtt = -1; if (spider) { spider.dropping = false; spider.act = null; }
-  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.cur = null; W.growing = -1; pruneFloating(); settle(150); toRest(true);
+  loadWeb(WEB); for (const st of WEB.steps) applyStep(st); BUILD.on = false; BUILD.paused = false; BUILD.cur = null; W.growing = -1; pruneFloating(); settle(150); toRest(true);
   BUILD.si = BUILD.stages.length - 1; const [t, x] = stageInfo('wait'); setNarr(t, x); renderStagebar(); $('#buildBtn').textContent = 'Watch it build';
 }
 function skipStage() {
@@ -1181,7 +1182,7 @@ function skipStage() {
   let last = -1; while (BUILD.i < WEB.steps.length) { const st = WEB.steps[BUILD.i]; if (st.op === 'stage' && last >= 0) break; BUILD.i++; if (st.op === 'stage') { setStage(st.id); last = 0; continue; } applyStep(st); if (st.op === 'lay') last = st.s; }
   W.growing = -1; supportTick(); if (last > 0) { spider.place(np(W.b[last]), spider.fwd); } if (BUILD.i >= WEB.steps.length) finishBuild();
 }
-function finishBuild() { BUILD.on = false; W.stay.fill(0); pruneFloating(); W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
+function finishBuild() { BUILD.on = false; BUILD.paused = false; W.stay.fill(0); pruneFloating(); W.growing = -1; BUILD.cur = null; $('#buildBtn').textContent = 'Watch it build'; startTask('return', returnSeq()); log('Web finished', 'Built in ' + clockStr() + ' of compressed time.'); }
 function toRest(snap) {
   const m = WEB.meta; const rn = m.rest; spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null;
   if (SP.beh.launch) { spider.place(restPoint(), V3(1, 0, 0)); grip(true); return; }
@@ -1208,6 +1209,8 @@ function gripUpdate() {
 const BWALK = .9, BSPIN = .65;
 function nodeP(i) { return W.st[i] ? np(i) : nh(i); }
 function buildTick(dt) {
+  if (BUILD.paused) { if (AI.kind === 'idle' && !AI.task && !insects.some(q => !q.stored && (q.state === 'walk' || q.state === 'fly' || (q.state === 'stuck' && !q.venom)))) resumeBuild(); return; }
+  if (canHuntMidBuild() && insects.some(q => !q.stored && q.state === 'walk')) { pauseBuild(); return; }
   BUILD.sup = (BUILD.sup || 0) - dt; if (BUILD.sup <= 0) { supportTick(); BUILD.sup = .12; }
   let budget = dt * S.speed, guard = 0;
   while (budget > 1e-6 && BUILD.on && guard++ < 3000) {
@@ -1274,7 +1277,7 @@ function vibSource(excl) {
   AI.noise = lerp(AI.noise, n ? sum / n : 0, .03);
   return { node: best, v: bv };
 }
-const thr = () => AI.noise * 2.5 + .1;
+const thr = () => AI.noise * 2.5 + .15;
 function startTask(kind, gen) { AI.kind = kind; AI.task = gen; gen.next(0); }
 function* waitT(t) { while (t > 0) { const dt = yield; t -= dt; } }
 function* act(type, dur) { spider.act = { type, t: 0, dur }; yield* waitT(dur); }
@@ -1290,6 +1293,7 @@ function* returnSeq() {
   const m = WEB.meta; spider.face(null);
   if (SP.beh.launch) { yield* goNode(m.H, speedNow(SP.beh.speed)); const p = restPoint(); while (spider.pos.distanceTo(p) > .002) { const dt = yield; spider.moveToward(p, .3 * dt); } spider.fwd.set(1, 0, 0); grip(true); if (linkHH >= 0) { cutSeg(linkHH); linkHH = -1; } }
   else yield* goNode(m.rest, speedNow(SP.beh.speed) * .7);
+  if (BUILD.on && BUILD.paused) { const p = AI.held || AI.feeding; if (p) { p.stored = true; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [m.rest]; AI.held = null; AI.feeding = null; log('Meal stashed', 'She leaves the fly in the funnel for later.'); } resumeBuild(); return; }
   spider.pose = SP.rest.pose; spider.restFace = SP.rest.face ? SP.rest.face.clone() : null; spider.ride(m.rest);
   if (AI.held) { feedStart(AI.held); } else if (AI.feeding) { AI.kind = 'feed'; AI.task = null; }
 }
@@ -1315,7 +1319,7 @@ function* huntSeq(src) {
       if (B.probe === 'shake') { const c = R() < .5 ? 'crouch' : 'shake'; log(c === 'crouch' ? 'Crouching' : 'Shaking the web', 'The signal faded. She pauses to make the fly\'s own movement stand out.'); yield* act(c, c === 'crouch' ? .9 : .7); yield* waitT(rr(.5, 1.2)); }
       else { log('Pause and tug', 'Signal lost. She stops and tugs to provoke movement.'); yield* act('tug', .45); yield* waitT(.6); }
       quiet = 0; repath = 0; continue; }
-    if (repath <= 0 || spider.arrived) { const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, true); if (p) spider.setPath(p); repath = .4; }
+    if (repath <= 0 || spider.arrived) { const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, true); if (p) spider.setPath(p.length > 1 ? p.slice(1) : p); repath = .4; }
     spider.advance(speedNow(B.speed) * dt);
     const prey = preyNear(spider.pos, BL * 1.1 + .04);
     if (prey) { yield* attackSeq(prey); return; }
@@ -1323,9 +1327,9 @@ function* huntSeq(src) {
   }
 }
 function* dashSeq(target) { // grass spider: fast runs broken by stops and heading changes
-  const BL = spider.BL; let stops = Math.max(0, Math.round(2.2 + 1.6 * gauss())); log('Dash', `Out of the funnel. Lab runs averaged 2.2 stops per run and peaked near 37 body lengths per second. This run: ${stops} stop${stops === 1 ? '' : 's'}.`);
+  const BL = spider.BL; let stops = Math.max(0, Math.round(2.2 + 1.6 * gauss())); log('Dash', `${spider.pos.distanceTo(np(WEB.meta.rest)) < BL * 1.5 ? 'Out of the funnel.' : 'She breaks off and runs at it.'} Lab runs averaged 2.2 stops per run and peaked near 37 body lengths per second. This run: ${stops} stop${stops === 1 ? '' : 's'}.`);
   setNarr('Dash', 'Speed, not glue. The sheet only slows prey down; she has to get there first.');
-  let runT = rr(.12, .3), tot = 0;
+  let runT = rr(.12, .3), tot = 0, rp = 0;
   for (; ;) {
     const dt = yield; tot += dt;
     const s = vibSource(BL * 1.5); if (s.node >= 0 && s.v > thr()) target = s.node;
@@ -1333,8 +1337,9 @@ function* dashSeq(target) { // grass spider: fast runs broken by stops and headi
     if (prey) { yield* attackSeq(prey); return; }
     runT -= dt;
     if (runT < 0 && stops > 0) { stops--; spider.setPath([]); spider.ride(nearestNode(spider.pos)); const tp = np(target); spider.face(tp); yield* waitT(rr(.12, .45)); spider.face(null); runT = rr(.15, .35); }
-    const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, false); if (p) spider.setPath(p);
-    const v = Math.min(37 * BL * .55, speedNow(SP.beh.speed)); spider.advance(v * dt);
+    AI.dashT = target; const v = Math.min(37 * BL * .55, speedNow(SP.beh.speed)); rp -= dt;
+    if (rp <= 0 || spider.arrived) { rp = .25; const p = webPath(nearestNode(spider.pos, .2, i => liveSegs(i) > 0), target, false); spider.setPath(p && p.length > 1 ? p.slice(1) : []); }
+    if (spider.path.length && !spider.arrived) spider.advance(v * dt); else spider.moveToward(np(target), v * dt);
     if (tot > 6) { log('Lost it', 'The prey got away before she reached it.'); startTask('return', returnSeq()); return; }
   }
 }
@@ -1392,7 +1397,7 @@ function* attackSeq(prey) {
     } else if (a === 'feed') { feedStart(prey); return; }
   }
 }
-function feedStart(prey) { AI.held = null; prey.state = 'held'; AI.feeding = prey; AI.feedT = 9; log('Feeding', 'Digestion takes hours; compressed here. Drop another fly and she will hang this one up for later.'); setNarr('Feeding', 'Fed. Drop another fly, or tear the web and watch what she does about it.'); AI.kind = 'feed'; AI.task = null; }
+function feedStart(prey) { if (BUILD.on && BUILD.paused) { prey.stored = true; prey.state = 'stuck'; prey.nodes = [WEB.meta.rest]; AI.held = null; startTask('return', returnSeq()); return; } AI.held = null; prey.state = 'held'; AI.feeding = prey; AI.feedT = 9; log('Feeding', 'Digestion takes hours; compressed here. Drop another fly and she will hang this one up for later.'); setNarr('Feeding', 'Fed. Drop another fly, or tear the web and watch what she does about it.'); AI.kind = 'feed'; AI.task = null; }
 function storeMeal() { const p = AI.feeding; if (!p) return; p.stored = true; p.state = 'stuck'; p.venom = 1; p.E = 0; p.nodes = [nearestNode(p.pos, .3)].filter(i => i >= 0); AI.feeding = null; if (SP.beh.dash) log('Meal on hold', 'She drops the half-eaten fly in the funnel and runs out for the new one.'); else log('Saved for later', 'She hangs the wrapped meal in the web and goes after the new one.'); }
 
 /* ================= defence: what she does when you touch her ================= */
@@ -1525,15 +1530,16 @@ function* newGumfoot(g) {
 
 /* ================= dispatcher ================= */
 function aiTick(dt) {
-  if (BUILD.on) return;
+  if (BUILD.on && !BUILD.paused) return;
   if (AI.dmgT > 0) { AI.dmgT -= dt; if (AI.dmgT <= 0) damageReport(); }
   AI.cool -= dt;
   const busy = AI.kind === 'hunt' || AI.kind === 'defend';
   if (!busy && !AI.held && AI.cool <= 0 && !(SP.beh.launch && !AI.hold && AI.kind === 'return')) {
     AI.still = !spider.moving ? (AI.still || 0) + dt : 0; const quiet = AI.still > .8; const fv = footVib(); const src = vibSource(spider.BL * 2);
     const sensed = quiet && fv.v > thr() && src.node >= 0 && src.v > thr() * 1.1 && (AI.kind !== 'feed' || src.v > thr() * 1.15);
+    const midBuild = BUILD.on && BUILD.paused && src.node >= 0 && src.v > thr();
     const launcher = SP.beh.launch && AI.hold && quiet && src.node >= 0 && src.v > thr() * 2 && np(src.node).x > WEB.meta.center.x - .45;
-    if (sensed || launcher) { if (AI.feeding) storeMeal(); if (AI.kind === 'repair' && AI.rep) { if (W.growing >= 0) { activate(W.growing); W.growing = -1; } AI.pend.unshift({ type: 'repair', at: S.clock + 8, rep: AI.rep }); log('Repair interrupted', 'Prey comes first; she will come back to it.'); } startTask('hunt', huntSeq(src)); AI.cool = 1.5; }
+    if (sensed || launcher || midBuild) { if (AI.feeding) storeMeal(); if (AI.kind === 'repair' && AI.rep) { if (W.growing >= 0) { activate(W.growing); W.growing = -1; } AI.pend.unshift({ type: 'repair', at: S.clock + 8, rep: AI.rep }); log('Repair interrupted', 'Prey comes first; she will come back to it.'); } startTask('hunt', huntSeq(src)); AI.cool = 1.5; }
   }
   if (!AI.task && AI.kind !== 'feed' && AI.pend.length && (AI.pend[0].at || 0) <= S.clock) { const j = AI.pend.shift(); AI.rep = j.rep; startTask('repair', repairSeq(j.rep)); }
   if (AI.task) { const g = AI.task; const r = g.next(dt); if (r.done && AI.task === g) { AI.task = null; if (AI.kind !== 'feed') AI.kind = 'idle'; } }
@@ -1548,8 +1554,16 @@ function updateHeld() {
 }
 
 /* ================= prey ================= */
+function canHuntMidBuild() { return SP.beh.dash && BUILD.si >= BUILD.stages.indexOf('sparse'); }
+function pauseBuild() {
+  if (!BUILD.on || BUILD.paused) return; BUILD.paused = true;
+  if (BUILD.cur) { if (BUILD.cur.phase === 'spin' && W.growing >= 0) activate(W.growing); else if (BUILD.cur.op === 'lay' || BUILD.cur.op === 'walk') BUILD.i--; BUILD.cur = null; }
+  W.growing = -1; spider.setPath([]); spider.ride(nearestNode(spider.pos, .3)); AI.still = 1;
+  log('Building paused', 'Her web already works, so she stops spinning to deal with the prey.');
+}
+function resumeBuild() { if (!BUILD.on || !BUILD.paused) return; if (insects.some(q => !q.stored && (q.state === 'walk' || (q.state === 'stuck' && !q.venom)))) { AI.kind = 'idle'; AI.task = null; AI.cool = 0; AI.still = 1; return; } BUILD.paused = false; BUILD.cur = null; AI.kind = 'idle'; AI.task = null; log('Back to work', 'She goes back to adding silk to the sheet.'); setStage(BUILD.stages[BUILD.si]); }
 function spawnPrey(kind, node, screen) {
-  if (BUILD.on) { toast('Let her finish building first, or press Instant web.'); return; }
+  if (BUILD.on && !canHuntMidBuild()) { toast(SP.beh.dash ? 'Her trap starts working once the first threads are down. Try again in a moment.' : 'Let her finish building first, or press Instant web.'); return; }
   const q = new Insect(kind); insects.push(q); const m = WEB.meta;
   if (kind === 'beetle' && m.kind === 'cobweb') {
     let best = null, bd = 1e9; for (const g of m.gum) { if (!W.pin[g.foot]) continue; const sp = toScreen(np(g.foot)); const d = Math.hypot(sp.x - screen.x, sp.y - screen.y); if (d < bd) { bd = d; best = g; } }
@@ -1564,7 +1578,8 @@ function spawnPrey(kind, node, screen) {
   q.p0 = tp.clone().addScaledVector(out, 1.2).add(V3(rr(-.8, .8), rr(.2, .8), rr(-.3, .3))); q.p1 = tp.clone().lerp(q.p0, .45).add(V3(rr(-.3, .3), rr(-.2, .3), 0)); q.pos.copy(q.p0); q.tn = node; q.dur = rr(.9, 1.3); q.t = 0;
   q.onLand = () => {
     const near = nodesNear(np(node), .07); for (const i of near) { impulse(i, out.clone().multiplyScalar(-.012 * q.d.str)); emit(i, 1.3 * q.d.str); }
-    if (m.kind === 'sheet') { q.state = 'walk'; q.walkNode = node; q.walkTo = node; q.flyT = rr(5, 11) / (1 + W.wind); q.onArrive = () => { q.flyT -= .5; const nb = W.adj[q.walkTo].filter(s => W.act[s] === 1).map(s => W.a[s] === q.walkTo ? W.b[s] : W.a[s]).filter(i => !W.pin[i]); if (q.flyT < 0 && !q.venom) { q.state = 'escape'; q.t = 0; q.vel.set(rr(-.5, .5), 1, rr(-.3, .3)); log('Flew off', 'Sheet webs are not sticky; prey can walk away or take flight.'); return; } q.walkNode = q.walkTo; if (nb.length) q.walkTo = pick(nb); }; log(INSECTS[kind].name + ' lands', 'On a dry sheet it can keep walking.'); }
+    if (BUILD.on) pauseBuild();
+    if (m.kind === 'sheet') { q.state = 'walk'; q.walkNode = node; q.walkTo = node; q.flyT = rr(5, 11) / (1 + W.wind); q.onArrive = () => { const nb = W.adj[q.walkTo].filter(s => W.act[s] === 1).map(s => W.a[s] === q.walkTo ? W.b[s] : W.a[s]).filter(i => !W.pin[i]); if (q.flyT < 0 && !q.venom) { q.state = 'escape'; q.t = 0; q.vel.set(rr(-.5, .5), 1, rr(-.3, .3)); log('Flew off', 'Sheet webs are not sticky; prey can walk away or take flight.'); return; } q.walkNode = q.walkTo; if (nb.length) q.walkTo = pick(nb); }; log(INSECTS[kind].name + ' lands', 'On a dry sheet it can keep walking.'); }
     else { q.attach(np(node)); q.q.copy(q.g.quaternion); q.spinRate = 0; q.axis = V3(0, 0, 1); log(INSECTS[kind].name + ' caught', m.kind === 'cobweb' ? 'Tangled in the scaffold: the overhead catch.' : (SP.glue ? 'Glue droplets on the capture spiral hold it.' : 'Snagged in the dry cribellate fibres.')); }
   };
   q.onEscape = () => log('Escaped', kind === 'moth' ? 'It left a puff of scales stuck to the web and flew off. Moths can shed scales to slip free.' : 'It pulled free before she secured it. Wind slows the spider and lets flies escape sooner.');
@@ -1761,7 +1776,7 @@ function simStep(rdt) {
   aiTick(dt); handsTick(rdt);
   gripUpdate();
   acc += dt; let steps = 0; while (acc >= 1 / 60 && steps < 3) { physics(1 / 60); acc -= 1 / 60; steps++; } if (steps === 3) acc = 0;
-  const moving = BUILD.on ? BUILD.cur && BUILD.cur.phase !== 'float' : !!spider.pushed; spider.pushed = false;
+  const moving = BUILD.on && !BUILD.paused ? BUILD.cur && BUILD.cur.phase !== 'float' : !!spider.pushed; spider.pushed = false;
   if (spider.pos.y < -3 || !isFinite(spider.pos.y)) { toRest(true); AI.task = null; AI.kind = 'idle'; }
   spider.moving = !!moving; spider.update(Math.max(dt, 1e-4), !!moving);
   for (const q of insects) q.update(dt, !!moving);
@@ -1788,6 +1803,6 @@ const startSp = SPECIES[location.hash.slice(1)] ? location.hash.slice(1) : (SPEC
 W.wind = .25; setTool('feed');
 loadSpecies(startSp, true);
 requestAnimationFrame(frame);
-window.silk = { camWindow: v => camWindow(v), hitSpider: (x, y) => hitSpider(x, y), touches: () => AI.touches, dbg: () => { const f = footVib(); let mx = 0; for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) mx = Math.max(mx, W.sig[i]); return { noise: AI.noise.toFixed(3), thr: thr().toFixed(3), foot: f.v.toFixed(3), max: mx.toFixed(3), still: (AI.still || 0).toFixed(2), vel: spider.vel.toFixed(3), kind: AI.kind, feet: spider.legs.map(l => l.node) }; }, fast: n => { for (let i = 0; i < n; i++) simStep(1 / 30); }, log: () => [...document.querySelectorAll('#log li')].map(l => l.textContent).reverse(), S, W, AI, BUILD, get spider() { return spider; }, get insects() { return insects; }, get web() { return WEB; }, loadSpecies, instantWeb, startBuild, spawnPrey, cutAlong, toScreen, screenNode, np, setTool, skipStage };
+window.silk = { webPath: (a, b, c) => webPath(a, b, c), nearestNode: (p, r) => nearestNode(p, r, i => liveSegs(i) > 0), vibSource: e => vibSource(e), camWindow: v => camWindow(v), hitSpider: (x, y) => hitSpider(x, y), touches: () => AI.touches, dbg: () => { const f = footVib(); let mx = 0; for (let i = 0; i < W.N; i++) if (W.st[i] && !W.pin[i]) mx = Math.max(mx, W.sig[i]); return { noise: AI.noise.toFixed(3), thr: thr().toFixed(3), foot: f.v.toFixed(3), max: mx.toFixed(3), still: (AI.still || 0).toFixed(2), vel: spider.vel.toFixed(3), kind: AI.kind, feet: spider.legs.map(l => l.node) }; }, fast: n => { for (let i = 0; i < n; i++) simStep(1 / 30); }, log: () => [...document.querySelectorAll('#log li')].map(l => l.textContent).reverse(), S, W, AI, BUILD, get spider() { return spider; }, get insects() { return insects; }, get web() { return WEB; }, loadSpecies, instantWeb, startBuild, spawnPrey, cutAlong, toScreen, screenNode, np, setTool, skipStage };
 }
 </script></body></html>
