@@ -20,7 +20,7 @@ Works in any modern browser on desktop or phone. For hand control, open the live
 
 ## How the spider thinks
 
-The spider is never told where the insect is. Her controller only reads the vibration arriving at the threads under her own feet. That signal travels well along spokes and frame and loses strength crossing spiral and sheet. She turns toward the strongest signal, pauses or tugs when it fades, and wind raises the background noise she has to read through. This follows the research recommendation to test behavior with the prey's coordinates hidden from the spider.
+The spider is never told where the insect is, and she never scans the whole web. She knows only what her own body can feel: the vibration in the threads her feet are gripping (her feet hold real positions along each thread, not just junctions), the junctions within reach of her legs, and which thread a wave arrived on. The signal travels well along spokes and frame, loses strength crossing spiral and sheet, and is soaked up where silk meets a branch or the floor. She turns toward the leg that feels the most and steps along the thread that is shaking hardest. When the signal fades she finishes her step, then pauses, crouches, shakes or tugs (a real pull on the thread under her front leg) and keeps feeling while she waits. A break in the web really does cut her off from whatever lies beyond it, and a weak, quiet insect is genuinely easy to lose. Wind raises the background noise she has to read through.
 
 ## Controls
 
