@@ -959,7 +959,7 @@ const dropMat = new THREE.ShaderMaterial({
       float caust=smoothstep(.5,0.,length(p-vec2(-.3,-.35)*1.))*.9;
       vec3 col=base*(1.-rim*.5)+uLC*(sp*6.+caust*1.2)+uLC*rim*.35;
       if(vK<.5){ col=mix(vec3(1.,.97,.85),uLC,.3)*(.55+sp*2.2); if(uView>.5&&uView<1.5) col=uGlue*1.6; }
-      float a=smoothstep(1.,.75,r)*(vK<.5?.9:.82)*clamp(vPx/1.6,.35,1.);
+      float a=smoothstep(1.,.75,r)*(vK<.5?.9*smoothstep(1.4,4.,vPx):.82*clamp(vPx/1.6,.35,1.)); // glue beads melt into the thread when seen from afar, as in real life
       gl_FragColor=vec4(col,a); }`
 });
 const dropPts = new THREE.Points(dropGeo, dropMat); dropPts.frustumCulled = false; dropPts.renderOrder = 3; scene.add(dropPts);
@@ -979,7 +979,7 @@ function updateRender() {
   const put = (x, y, z, size, kind) => { if (n >= MAXP) return; dp[n * 3] = x; dp[n * 3 + 1] = y; dp[n * 3 + 2] = z; dsz[n] = size; dk[n] = kind; n++; };
   for (let s = 0; s < W.M; s++) {
     if (W.act[s] !== 1) continue; const a = W.a[s] * 3, b = W.b[s] * 3;
-    const g = W.glue[s]; if (g) for (let i = 0; i < g.length; i += low ? 4 : 2) { const t = g[i]; put(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t - .0015 * Math.sin(Math.PI * t), P[a + 2] + (P[b + 2] - P[a + 2]) * t, .0042 * g[i + 1], 0); }
+    const g = W.glue[s]; if (g) for (let i = 0; i < g.length; i += low ? 4 : 2) { const t = g[i]; put(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t, .0042 * g[i + 1], 0); }
     const d = DEW && W.dew[s]; if (d) for (let i = 0; i < d.length; i += 2) { const t = d[i]; put(P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t - .004, P[a + 2] + (P[b + 2] - P[a + 2]) * t, .011 * d[i + 1], 1); }
   }
   dropGeo.setDrawRange(0, n); dPos.needsUpdate = dSize.needsUpdate = dKind.needsUpdate = true;
